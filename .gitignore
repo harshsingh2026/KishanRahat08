@@ -1,0 +1,35 @@
+# Runtime files
+.srvpid
+.tok
+__pycache__/
+*.pyc
+
+# Test uploads
+server/test/last_uploaded_crop.jpg# Dependencies
+node_modules/
+
+# Environment files - never commit secrets
+.env
+.env.local
+.env.*.local
+
+# Build output
+dist/
+build/
+
+# Logs
+*.log
+npm-debug.log*
+
+# Editor files
+.vscode/
+.idea/
+.DS_Store
+
+# Vite cache
+client/.vite/
+
+# Coverage
+coverage/
+
+server/test/last_uploaded_crop.jpg

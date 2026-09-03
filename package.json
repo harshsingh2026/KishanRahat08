@@ -1,0 +1,18 @@
+{
+  "name": "kishanrahat",
+  "version": "0.1.0",
+  "private": true,
+  "description": "KishanRahat - A multilingual marketplace and AI voice assistant platform for farmers.",
+  "workspaces": [
+    "client",
+    "server",
+    "shared"
+  ],
+  "scripts": {
+    "dev": "npm run dev --workspace server",
+    "dev:client": "npm run dev --workspace client",
+    "dev:server": "npm run dev --workspace server",
+    "build": "npm run build --workspace client",
+    "start": "npm run start --workspace server"
+  }
+}
