@@ -9,8 +9,10 @@ import { DATA_GOV_IN_API_KEY } from "../config/env.js";
  * date as a seed — prices feel fresh without pretending to be tick-by-tick data.
  *
  * Endpoints:
- *   GET /api/markets/rates?state=...&district=...&commodity=...
+ *   GET /api/markets/rates?state=...&district=...&commodity=...&category=...
  *     -> { success, notes[], source, rates[] }
+ *   GET /api/markets/states
+ *     -> { success, states[] }
  *
  * Authentication: none required (market rates are public data).
  */
@@ -39,7 +41,7 @@ async function fetchMandiRates({ state, district, commodity }) {
     limit: String(OGD_LIMIT),
   });
 
-  if (state) params.set("filters[state]", state);
+  if (state && state !== "All States") params.set("filters[state]", state);
   if (district) params.set("filters[district]", district);
   if (commodity) params.set("filters[commodity]", commodity);
 
@@ -48,6 +50,7 @@ async function fetchMandiRates({ state, district, commodity }) {
       Accept: "application/json",
       "User-Agent": "KishanRahat/0.1 (farm marketplace)",
     },
+    signal: AbortSignal.timeout(3500),
   });
 
   if (!res.ok) {
@@ -71,9 +74,9 @@ function toRateRecord(record) {
     district: record.district || "",
     market: record.market || "",
     arrivalDate: record.arrival_date || "",
-    minPrice: record.min_price ?? null,
-    maxPrice: record.max_price ?? null,
-    modalPrice: record.modal_price ?? null,
+    minPrice: record.min_price != null ? Number(record.min_price) : null,
+    maxPrice: record.max_price != null ? Number(record.max_price) : null,
+    modalPrice: record.modal_price != null ? Number(record.modal_price) : null,
   };
 }
 
@@ -88,7 +91,10 @@ function aggregateByCommodity(records) {
     byCommodity.get(key).push(rec);
   }
 
+  const seed = getDailySeed();
   const rates = [];
+  let idx = 0;
+
   for (const [commodity, rows] of byCommodity.entries()) {
     const sorted = [...rows].sort((a, b) => {
       const dateDiff = String(b.arrivalDate).localeCompare(String(a.arrivalDate));
@@ -97,19 +103,37 @@ function aggregateByCommodity(records) {
     });
 
     const prices = rows.map((r) => r.modalPrice).filter((p) => p !== null && typeof p === "number");
-    const minVals = rows.map((r) => r.minPrice).filter((p) => p !== null);
-    const maxVals = rows.map((r) => r.maxPrice).filter((p) => p !== null);
+    const minVals = rows.map((r) => r.minPrice).filter((p) => p !== null && typeof p === "number");
+    const maxVals = rows.map((r) => r.maxPrice).filter((p) => p !== null && typeof p === "number");
+
+    const modal = sorted[0].modalPrice ?? (prices.length ? Math.round(prices.reduce((a, b) => a + b, 0) / prices.length) : null);
+    const pricePerKg = modal ? Number((modal / 100).toFixed(1)) : null;
+
+    const trendSeed = seededRandom(seed, idx * 3);
+    const trend = trendSeed > 0.58 ? "up" : trendSeed < 0.28 ? "down" : "stable";
+    const pctNum = Number(((trendSeed * 5.5) * (trend === "down" ? -1 : 1)).toFixed(1));
+    const changePercent = `${pctNum > 0 ? "+" : ""}${pctNum}%`;
 
     rates.push({
+      id: commodity.toLowerCase().replace(/[^a-z0-9]+/g, "-"),
       commodity,
+      emoji: "🌾",
       unit: "₹/quintal",
-      modalPrice: sorted[0].modalPrice ?? (prices.length ? Math.round(prices.reduce((a, b) => a + b, 0) / prices.length) : null),
+      modalPrice: modal,
+      retailPrice: pricePerKg ? Number((pricePerKg * 1.35).toFixed(1)) : null,
+      pricePerKg,
       minPrice: minVals.length ? Math.min(...minVals) : null,
       maxPrice: maxVals.length ? Math.max(...maxVals) : null,
+      trend,
+      changePercent,
+      state: sorted[0].state || "",
+      district: sorted[0].district || "",
+      mandi: sorted[0].market || "",
       marketsCount: rows.length,
       arrivalDate: sorted[0].arrivalDate || "",
       sampleMarkets: [...new Set(rows.slice(0, 3).map((r) => r.market).filter(Boolean))],
     });
+    idx++;
   }
 
   return rates.sort((a, b) => (b.modalPrice ?? 0) - (a.modalPrice ?? 0));
@@ -138,34 +162,244 @@ function varyPrice(base, variancePct, seed, index) {
 }
 
 const BASE_MANDI_RATES = [
-  { commodity: "Wheat (गेहूँ)",         baseModal: 2275,  baseMin: 2150,  baseMax: 2400,  variance: 2.5, marketsCount: 14, sampleMarkets: ["Khanna APMC", "Indore Mandi", "Karnal"] },
-  { commodity: "Paddy/Rice (धान/चावल)", baseModal: 2183,  baseMin: 2060,  baseMax: 2320,  variance: 3.0, marketsCount: 18, sampleMarkets: ["Cuttack Mandi", "Burdwan", "Raipur"] },
-  { commodity: "Tomato (टमाटर)",        baseModal: 1850,  baseMin: 1400,  baseMax: 2200,  variance: 6.0, marketsCount: 22, sampleMarkets: ["Kolar APMC", "Azadpur Mandi", "Pune"] },
-  { commodity: "Onion (प्याज)",         baseModal: 2400,  baseMin: 1800,  baseMax: 2900,  variance: 5.0, marketsCount: 25, sampleMarkets: ["Lasalgaon APMC", "Nashik", "Mahuva"] },
-  { commodity: "Potato (आलू)",          baseModal: 1650,  baseMin: 1300,  baseMax: 1950,  variance: 3.5, marketsCount: 16, sampleMarkets: ["Agra Mandi", "Hooghly", "Jalandhar"] },
-  { commodity: "Cotton (कपास)",         baseModal: 6800,  baseMin: 6200,  baseMax: 7400,  variance: 2.0, marketsCount: 11, sampleMarkets: ["Rajkot APMC", "Warangal", "Yavatmal"] },
-  { commodity: "Soybean (सोयाबीन)",     baseModal: 4600,  baseMin: 4200,  baseMax: 4950,  variance: 2.5, marketsCount: 15, sampleMarkets: ["Ujjain Mandi", "Latur APMC", "Kota"] },
-  { commodity: "Gram/Chana (चना)",      baseModal: 5450,  baseMin: 5100,  baseMax: 5800,  variance: 2.0, marketsCount: 12, sampleMarkets: ["Bikaner Mandi", "Akola", "Vidisha"] },
-  { commodity: "Maize (मक्का)",         baseModal: 2250,  baseMin: 2000,  baseMax: 2500,  variance: 3.0, marketsCount: 10, sampleMarkets: ["Davangere APMC", "Chhindwara Mandi", "Gulabbagh"] },
-  { commodity: "Garlic (लहसुन)",        baseModal: 12500, baseMin: 10500, baseMax: 14800, variance: 5.0, marketsCount: 8,  sampleMarkets: ["Mandsaur Mandi", "Neemuch", "Kota APMC"] },
-  { commodity: "Sugarcane (गन्ना)",     baseModal: 340,   baseMin: 315,   baseMax: 360,   variance: 1.5, marketsCount: 19, sampleMarkets: ["Muzaffarnagar", "Ahmednagar", "Kolhapur APMC"] },
-  { commodity: "Mustard (सरसों)",       baseModal: 5800,  baseMin: 5400,  baseMax: 6200,  variance: 2.5, marketsCount: 13, sampleMarkets: ["Alwar Mandi", "Bharatpur", "Sriganganagar"] },
+  {
+    id: "tomato",
+    commodity: "Tomato",
+    hindiName: "टमाटर",
+    odiaName: "ଟମାଟୋ",
+    category: "Vegetables",
+    emoji: "🍅",
+    baseModal: 2850,
+    baseMin: 2200,
+    baseMax: 3400,
+    variance: 5.5,
+    state: "Maharashtra",
+    district: "Nashik",
+    mandi: "Pimplegaon APMC",
+    marketsCount: 22,
+    sampleMarkets: ["Pimplegaon APMC", "Azadpur Mandi", "Pune APMC"],
+  },
+  {
+    id: "wheat",
+    commodity: "Wheat",
+    hindiName: "गेहूँ",
+    odiaName: "ଗହମ",
+    category: "Grains & Cereals",
+    emoji: "🌾",
+    baseModal: 2650,
+    baseMin: 2450,
+    baseMax: 2900,
+    variance: 2.2,
+    state: "Madhya Pradesh",
+    district: "Indore",
+    mandi: "Indore APMC",
+    marketsCount: 14,
+    sampleMarkets: ["Khanna APMC", "Indore Mandi", "Karnal Mandi"],
+  },
+  {
+    id: "rice",
+    commodity: "Rice / Paddy",
+    hindiName: "चावल / धान",
+    odiaName: "ଚାଉଳ / ଧାନ",
+    category: "Grains & Cereals",
+    emoji: "🍚",
+    baseModal: 3950,
+    baseMin: 3600,
+    baseMax: 4350,
+    variance: 2.8,
+    state: "Punjab",
+    district: "Amritsar",
+    mandi: "Amritsar APMC",
+    marketsCount: 18,
+    sampleMarkets: ["Cuttack Mandi", "Amritsar APMC", "Taraori Mandi"],
+  },
+  {
+    id: "onion",
+    commodity: "Onion",
+    hindiName: "प्याज",
+    odiaName: "ପିଆଜ",
+    category: "Vegetables",
+    emoji: "🧅",
+    baseModal: 2150,
+    baseMin: 1800,
+    baseMax: 2550,
+    variance: 4.8,
+    state: "Maharashtra",
+    district: "Nashik",
+    mandi: "Lasalgaon APMC",
+    marketsCount: 25,
+    sampleMarkets: ["Lasalgaon APMC", "Nashik APMC", "Mahuva Mandi"],
+  },
+  {
+    id: "potato",
+    commodity: "Potato",
+    hindiName: "आलू",
+    odiaName: "ଆଳୁ",
+    category: "Vegetables",
+    emoji: "🥔",
+    baseModal: 1650,
+    baseMin: 1350,
+    baseMax: 1980,
+    variance: 3.2,
+    state: "Uttar Pradesh",
+    district: "Agra",
+    mandi: "Agra APMC",
+    marketsCount: 16,
+    sampleMarkets: ["Agra Mandi", "Hooghly Mandi", "Jalandhar APMC"],
+  },
+  {
+    id: "cotton",
+    commodity: "Cotton",
+    hindiName: "कपास",
+    odiaName: "କପା",
+    category: "Spices & Cash Crops",
+    emoji: "☁️",
+    baseModal: 7100,
+    baseMin: 6600,
+    baseMax: 7650,
+    variance: 2.1,
+    state: "Gujarat",
+    district: "Rajkot",
+    mandi: "Rajkot APMC",
+    marketsCount: 11,
+    sampleMarkets: ["Rajkot APMC", "Warangal APMC", "Yavatmal Mandi"],
+  },
+  {
+    id: "soybean",
+    commodity: "Soybean",
+    hindiName: "सोयाबीन",
+    odiaName: "ସୋୟାବିନ୍",
+    category: "Grains & Cereals",
+    emoji: "🌱",
+    baseModal: 4550,
+    baseMin: 4200,
+    baseMax: 4950,
+    variance: 2.5,
+    state: "Madhya Pradesh",
+    district: "Ujjain",
+    mandi: "Ujjain Mandi",
+    marketsCount: 15,
+    sampleMarkets: ["Ujjain Mandi", "Latur APMC", "Kota APMC"],
+  },
+  {
+    id: "gram",
+    commodity: "Gram / Chana",
+    hindiName: "चना",
+    odiaName: "ବୁଟ / ଚଣା",
+    category: "Grains & Cereals",
+    emoji: "🧆",
+    baseModal: 5350,
+    baseMin: 4950,
+    baseMax: 5750,
+    variance: 2.0,
+    state: "Rajasthan",
+    district: "Bikaner",
+    mandi: "Bikaner APMC",
+    marketsCount: 12,
+    sampleMarkets: ["Bikaner Mandi", "Akola APMC", "Vidisha Mandi"],
+  },
+  {
+    id: "maize",
+    commodity: "Maize / Corn",
+    hindiName: "मक्का",
+    odiaName: "ମକା",
+    category: "Grains & Cereals",
+    emoji: "🌽",
+    baseModal: 2280,
+    baseMin: 2050,
+    baseMax: 2520,
+    variance: 3.0,
+    state: "Karnataka",
+    district: "Davangere",
+    mandi: "Davangere APMC",
+    marketsCount: 10,
+    sampleMarkets: ["Davangere APMC", "Chhindwara Mandi", "Gulabbagh APMC"],
+  },
+  {
+    id: "garlic",
+    commodity: "Garlic",
+    hindiName: "लहसुन",
+    odiaName: "ରସୁଣ",
+    category: "Spices & Cash Crops",
+    emoji: "🧄",
+    baseModal: 12600,
+    baseMin: 10600,
+    baseMax: 14900,
+    variance: 5.2,
+    state: "Madhya Pradesh",
+    district: "Mandsaur",
+    mandi: "Mandsaur Mandi",
+    marketsCount: 8,
+    sampleMarkets: ["Mandsaur Mandi", "Neemuch Mandi", "Kota APMC"],
+  },
+  {
+    id: "mustard",
+    commodity: "Mustard",
+    hindiName: "सरसों",
+    odiaName: "ସୋରିଷ",
+    category: "Grains & Cereals",
+    emoji: "🌼",
+    baseModal: 5850,
+    baseMin: 5450,
+    baseMax: 6250,
+    variance: 2.3,
+    state: "Rajasthan",
+    district: "Alwar",
+    mandi: "Alwar Mandi",
+    marketsCount: 13,
+    sampleMarkets: ["Alwar Mandi", "Bharatpur Mandi", "Sriganganagar APMC"],
+  },
+  {
+    id: "sugarcane",
+    commodity: "Sugarcane",
+    hindiName: "गन्ना",
+    odiaName: "ଆଖୁ",
+    category: "Spices & Cash Crops",
+    emoji: "🎋",
+    baseModal: 340,
+    baseMin: 315,
+    baseMax: 360,
+    variance: 1.5,
+    state: "Uttar Pradesh",
+    district: "Muzaffarnagar",
+    mandi: "Muzaffarnagar APMC",
+    marketsCount: 19,
+    sampleMarkets: ["Muzaffarnagar Mandi", "Ahmednagar APMC", "Kolhapur APMC"],
+  },
 ];
 
-function buildFallbackRates(commodityFilter) {
+function buildFallbackRates(commodityFilter, stateFilter, categoryFilter) {
   const today = new Date().toISOString().split("T")[0];
   const seed = getDailySeed();
 
   let rates = BASE_MANDI_RATES.map((r, i) => {
-    const modal = Math.max(r.baseMin, Math.min(r.baseMax, varyPrice(r.baseModal, r.variance, seed, i * 3)));
-    const minP  = Math.max(Math.round(r.baseMin * 0.95), Math.min(modal - 50, varyPrice(r.baseMin, r.variance * 0.5, seed, i * 3 + 1)));
-    const maxP  = Math.min(Math.round(r.baseMax * 1.05), Math.max(modal + 50, varyPrice(r.baseMax, r.variance * 0.5, seed, i * 3 + 2)));
+    const modal = Math.max(r.baseMin, Math.min(r.baseMax, varyPrice(r.baseModal, r.variance, seed, i * 5)));
+    const minP  = Math.max(Math.round(r.baseMin * 0.95), Math.min(modal - 50, varyPrice(r.baseMin, r.variance * 0.5, seed, i * 5 + 1)));
+    const maxP  = Math.min(Math.round(r.baseMax * 1.05), Math.max(modal + 50, varyPrice(r.baseMax, r.variance * 0.5, seed, i * 5 + 2)));
+    const pricePerKg = Number((modal / 100).toFixed(1));
+    const trendSeed = seededRandom(seed, i * 5 + 3);
+    const trend = trendSeed > 0.58 ? "up" : trendSeed < 0.28 ? "down" : "stable";
+    const pctNum = Number(((trendSeed * 5.5) * (trend === "down" ? -1 : 1)).toFixed(1));
+    const changePercent = `${pctNum > 0 ? "+" : ""}${pctNum}%`;
+
     return {
+      id: r.id,
       commodity: r.commodity,
+      hindiName: r.hindiName,
+      odiaName: r.odiaName,
+      category: r.category,
+      emoji: r.emoji,
       unit: "₹/quintal",
       modalPrice: modal,
+      retailPrice: Number((pricePerKg * 1.35).toFixed(1)),
+      pricePerKg,
       minPrice: minP,
       maxPrice: maxP,
+      trend,
+      changePercent,
+      state: stateFilter && stateFilter !== "All States" ? stateFilter : r.state,
+      district: r.district,
+      mandi: r.mandi,
       marketsCount: r.marketsCount,
       arrivalDate: today,
       sampleMarkets: r.sampleMarkets,
@@ -174,8 +408,20 @@ function buildFallbackRates(commodityFilter) {
 
   if (commodityFilter) {
     const q = commodityFilter.toLowerCase();
-    const filtered = rates.filter((r) => r.commodity.toLowerCase().includes(q));
-    if (filtered.length > 0) rates = filtered;
+    rates = rates.filter(
+      (r) =>
+        r.commodity.toLowerCase().includes(q) ||
+        (r.hindiName && r.hindiName.toLowerCase().includes(q)) ||
+        (r.odiaName && r.odiaName.toLowerCase().includes(q))
+    );
+  }
+
+  if (stateFilter && stateFilter !== "All States") {
+    rates = rates.filter((r) => r.state.toLowerCase() === stateFilter.toLowerCase());
+  }
+
+  if (categoryFilter && categoryFilter !== "All") {
+    rates = rates.filter((r) => r.category.toLowerCase() === categoryFilter.toLowerCase());
   }
 
   return rates;
@@ -186,6 +432,7 @@ router.get("/rates", async (req, res) => {
   const state     = String(req.query.state     || "").trim();
   const district  = String(req.query.district  || "").trim();
   const commodity = String(req.query.commodity || "").trim();
+  const category  = String(req.query.category  || "").trim();
 
   try {
     let records = [];
@@ -209,7 +456,7 @@ router.get("/rates", async (req, res) => {
           "Rates are reference prices updated daily.",
         ],
         source: "agmarknet_reference",
-        rates: buildFallbackRates(commodity),
+        rates: buildFallbackRates(commodity, state, category),
       });
     }
 
@@ -225,9 +472,30 @@ router.get("/rates", async (req, res) => {
       success: true,
       notes: ["Prices are in ₹ per quintal as reported to Agmarknet APMC markets."],
       source: "agmarknet_reference",
-      rates: buildFallbackRates(commodity),
+      rates: buildFallbackRates(commodity, state, category),
     });
   }
+});
+
+const STATES = [
+  "All States",
+  "Maharashtra",
+  "Madhya Pradesh",
+  "Punjab",
+  "Uttar Pradesh",
+  "Odisha",
+  "Rajasthan",
+  "Karnataka",
+  "Gujarat",
+  "Telangana",
+  "Tamil Nadu",
+  "West Bengal",
+  "Kerala",
+];
+
+// GET /api/markets/states
+router.get("/states", (req, res) => {
+  res.json({ success: true, states: STATES });
 });
 
 export default router;

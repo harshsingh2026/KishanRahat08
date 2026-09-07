@@ -9,17 +9,17 @@ import FarmerLoginPage from "./pages/FarmerLoginPage.jsx";
 import FarmerDashboard from "./pages/FarmerDashboard.jsx";
 import FarmerProduceManager from "./components/FarmerProduceManager.jsx";
 import AiQualityInspectorPage from "./pages/AiQualityInspectorPage.jsx";
-import CheckPrices from "./components/CheckPrices.jsx";
+
 import MandiForecast from "./components/MandiForecast.jsx";
 import BuyerRegisterPage from "./pages/BuyerRegisterPage.jsx";
 import BuyerLoginPage from "./pages/BuyerLoginPage.jsx";
 import BuyerDashboard from "./pages/BuyerDashboard.jsx";
 import RetailerRegisterPage from "./pages/RetailerRegisterPage.jsx";
-import RetailerLoginPage from "./pages/RetailerLoginPage.jsx";
 import RetailerDashboard from "./pages/RetailerDashboard.jsx";
 import LogisticsLoginPage from "./pages/LogisticsLoginPage.jsx";
 import LogisticsRegisterPage from "./pages/LogisticsRegisterPage.jsx";
 import LogisticsDashboard from "./pages/LogisticsDashboard.jsx";
+import AdminDashboard from "./pages/AdminDashboard.jsx";
 import RoleDashboard from "./pages/RoleDashboard.jsx";
 import { useAuth } from "./context/AuthContext.jsx";
 import { dashboardPath } from "./pages/LoginPage.jsx";
@@ -46,14 +46,16 @@ function ProtectedRole({ role, children }) {
  * Top-level app with all routes.
  */
 import { LocationProvider } from "./context/LocationContext.jsx";
+import { VoiceActionProvider } from "./context/VoiceActionContext.jsx";
+import VoiceAssistant from "./components/VoiceAssistant.jsx";
 
 export default function App() {
   return (
-    <>
+    <VoiceActionProvider>
       <LocationProvider>
         <Header />
         <main className="app-main">
-          <Routes>
+            <Routes>
             <Route path="/" element={<Home />} />
             {/* Module entry pages */}
             <Route path="/buyer" element={<ModuleEntry moduleKey="buyer" />} />
@@ -67,7 +69,8 @@ export default function App() {
             <Route path="/buyer/register" element={<BuyerRegisterPage />} />
             <Route path="/buyer/login" element={<BuyerLoginPage />} />
             <Route path="/retailer/register" element={<RetailerRegisterPage />} />
-            <Route path="/retailer/login" element={<RetailerLoginPage />} />
+            <Route path="/retailer/login" element={<LoginPage defaultRole="retailer" />} />
+            <Route path="/consumer/login" element={<LoginPage defaultRole="consumer" />} />
             <Route path="/logistics/login" element={<LogisticsLoginPage />} />
             <Route path="/logistics/register" element={<LogisticsRegisterPage />} />
             {/* Protected role dashboards */}
@@ -75,15 +78,18 @@ export default function App() {
             <Route path="/farmer/dashboard" element={<FarmerDashboard />} />
             <Route path="/farmer/crops" element={<FarmerProduceManager />} />
             <Route path="/farmer/ai-grading" element={<AiQualityInspectorPage />} />
-            <Route path="/farmer/check-prices" element={<CheckPrices />} />
+
             <Route path="/farmer/mandi-forecast" element={<MandiForecast />} />
             <Route path="/buyer/dashboard" element={<BuyerDashboard />} />
             <Route path="/retailer/dashboard" element={<RetailerDashboard />} />
             <Route path="/logistics/dashboard" element={<LogisticsDashboard />} />
+            <Route path="/admin" element={<AdminDashboard />} />
+            <Route path="/admin/dashboard" element={<AdminDashboard />} />
             <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>
         </main>
+        <VoiceAssistant floating={true} />
       </LocationProvider>
-    </>
+    </VoiceActionProvider>
   );
 }

@@ -78,7 +78,7 @@ const rfqOfferSchema = new mongoose.Schema(
 rfqOfferSchema.index({ rfqId: 1, createdAt: -1 });
 rfqOfferSchema.index({ farmerId: 1, createdAt: -1 });
 rfqOfferSchema.index({ wholesalerId: 1, createdAt: -1 });
-rfqOfferSchema.index({ rfqId: 1, farmerId: 1 }, { unique: true });
+rfqOfferSchema.index({ rfqId: 1, farmerId: 1 });
 
 // Ensure offeredPrice/offeredPricePerUnit and message/notes are always synchronized
 rfqOfferSchema.pre("validate", function (next) {
@@ -110,4 +110,4 @@ rfqOfferSchema.methods.toJSON = function () {
   return obj;
 };
 
-export default mongoose.model("RfqOffer", rfqOfferSchema);
+export default mongoose.models.RfqOffer || mongoose.model("RfqOffer", rfqOfferSchema);

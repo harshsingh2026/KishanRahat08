@@ -201,6 +201,11 @@ const contractSchema = new mongoose.Schema(
       ),
       default: undefined,
     },
+    isDemo: {
+      type: Boolean,
+      default: false,
+      index: true,
+    },
   },
   { timestamps: true }
 );
@@ -230,4 +235,4 @@ contractSchema.methods.toJSON = function () {
   return obj;
 };
 
-export default mongoose.model("Contract", contractSchema);
+export default mongoose.models.Contract || mongoose.model("Contract", contractSchema);

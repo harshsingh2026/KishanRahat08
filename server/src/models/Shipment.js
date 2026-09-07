@@ -12,6 +12,19 @@ export const SHIPMENT_STATUSES = [
   "cancelled",
 ];
 
+export const DELIVERY_STATUSES = [
+  "CREATED",
+  "ASSIGNED",
+  "EN_ROUTE_TO_PICKUP",
+  "ARRIVED_PICKUP",
+  "PICKED_UP",
+  "IN_TRANSIT",
+  "ARRIVED_DELIVERY",
+  "DELIVERED",
+  "COMPLETED",
+  "CANCELLED",
+];
+
 export const TRACKING_EVENT_TYPES = [
   "created",
   "assigned",
@@ -74,12 +87,42 @@ const shipmentSchema = new mongoose.Schema(
       required: [true, "Order ID is required"],
       index: true,
     },
+    sellerId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "User",
+      default: null,
+      index: true,
+    },
+    buyerId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "User",
+      default: null,
+      index: true,
+    },
     // The logistics user/agent delivering this shipment.
     logisticsPartnerId: {
       type: mongoose.Schema.Types.ObjectId,
       ref: "User",
       default: null,
       index: true,
+    },
+    driverName: {
+      type: String,
+      trim: true,
+      default: "",
+    },
+    vehicleNumber: {
+      type: String,
+      trim: true,
+      default: "",
+    },
+    pickupCoordinates: {
+      type: [Number],
+      default: [0, 0],
+    },
+    deliveryCoordinates: {
+      type: [Number],
+      default: [0, 0],
     },
     trackingNumber: {
       type: String,
@@ -91,6 +134,12 @@ const shipmentSchema = new mongoose.Schema(
       type: String,
       enum: SHIPMENT_STATUSES,
       default: "assigned",
+    },
+    deliveryStatus: {
+      type: String,
+      enum: DELIVERY_STATUSES,
+      default: "ASSIGNED",
+      index: true,
     },
     // True once the logistics partner has picked the goods up from the seller.
     pickedUp: {
@@ -139,6 +188,11 @@ const shipmentSchema = new mongoose.Schema(
       type: [trackingEventSchema],
       default: [],
     },
+    isDemo: {
+      type: Boolean,
+      default: false,
+      index: true,
+    },
   },
   { timestamps: true }
 );
@@ -163,4 +217,4 @@ shipmentSchema.methods.toJSON = function () {
   return obj;
 };
 
-export default mongoose.model("Shipment", shipmentSchema);
+export default mongoose.models.Shipment || mongoose.model("Shipment", shipmentSchema);

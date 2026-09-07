@@ -1,11 +1,13 @@
 import { useState, useEffect, useCallback } from "react";
 import { getToken } from "../api/auth.js";
+import { useLanguage } from "../context/LanguageContext.jsx";
 
 function formatINR(n) {
   return `\u20b9${Number(n || 0).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 }
 
 export default function LogisticsFareCalculator({ orderId = "ORD-GENERAL", onFareSaved }) {
+  const { t } = useLanguage();
   const [distanceKm, setDistanceKm] = useState("50");
   const [weightKg, setWeightKg] = useState("250");
   const [baseFare, setBaseFare] = useState("150");
@@ -148,18 +150,18 @@ export default function LogisticsFareCalculator({ orderId = "ORD-GENERAL", onFar
   return (
     <div className="lfp-box" id="logistics-fare-calculator">
       <div className="lfp-header">
-        <span style={{ fontSize: 24 }}>??</span>
-        <h3>Platform-Enforced Standard Pricing for Logistics</h3>
+        <span style={{ fontSize: 24 }}>💰</span>
+        <h3>{t("lfcTitle")}</h3>
       </div>
 
       <div className="dash-note" style={{ marginBottom: 14 }}>
-        Deterministic formula: <strong>Base Fare + (Distance &times; Fuel Rate) + Weight Tier Charge</strong>. The platform enforces a strict <strong>&plusmn;10% pricing band</strong> around the calculated standard fare.
+        {t("lfcSubtitle")}
       </div>
 
       <form onSubmit={handleSaveFare}>
         <div className="lfp-form-grid">
           <label className="field" style={{ margin: 0 }}>
-            <span className="field-label">Distance (km)</span>
+            <span className="field-label">{t("lfcDistance")}</span>
             <input
               id="fare-distance-input"
               type="number"
@@ -174,7 +176,7 @@ export default function LogisticsFareCalculator({ orderId = "ORD-GENERAL", onFar
           </label>
 
           <label className="field" style={{ margin: 0 }}>
-            <span className="field-label">Shipment Weight (kg)</span>
+            <span className="field-label">{t("lfcWeight")}</span>
             <input
               id="fare-weight-input"
               type="number"
@@ -189,7 +191,7 @@ export default function LogisticsFareCalculator({ orderId = "ORD-GENERAL", onFar
           </label>
 
           <label className="field" style={{ margin: 0 }}>
-            <span className="field-label">Base Fare (?)</span>
+            <span className="field-label">{t("lfcBaseRate")} (₹)</span>
             <input
               id="fare-base-input"
               type="number"
@@ -201,7 +203,7 @@ export default function LogisticsFareCalculator({ orderId = "ORD-GENERAL", onFar
           </label>
 
           <label className="field" style={{ margin: 0 }}>
-            <span className="field-label">Fuel Rate (?/km)</span>
+            <span className="field-label">{t("lfcFuelSurcharge")} (₹/km)</span>
             <input
               id="fare-fuel-input"
               type="number"
@@ -213,7 +215,7 @@ export default function LogisticsFareCalculator({ orderId = "ORD-GENERAL", onFar
           </label>
 
           <label className="field" style={{ margin: 0, gridColumn: "1 / -1" }}>
-            <span className="field-label">Optional Fare Override (Must be within &plusmn;10% Band)</span>
+            <span className="field-label">{t("lfcEstFare")} (±10%)</span>
             <input
               id="fare-proposed-input"
               type="number"
@@ -226,7 +228,48 @@ export default function LogisticsFareCalculator({ orderId = "ORD-GENERAL", onFar
           </label>
         </div>
 
-        {errorMsg && <div className="form-error" style={{ marginBottom: 12 }}>{errorMsg}</div>}
+        {errorMsg && (
+          <div className="form-error" style={{ marginBottom: 12 }}>
+            <div style={{ fontWeight: 600 }}>{errorMsg}</div>
+            {calcResult && (
+              <div style={{ marginTop: 8, display: "flex", gap: 8, flexWrap: "wrap" }}>
+                <button
+                  type="button"
+                  className="btn btn-outline btn-sm"
+                  style={{ fontSize: 12, padding: "4px 8px" }}
+                  onClick={() => {
+                    setProposedFare(String(calcResult.standardFare));
+                    setErrorMsg("");
+                  }}
+                >
+                  ✓ Use Standard Fare ({formatINR(calcResult.standardFare)})
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-outline btn-sm"
+                  style={{ fontSize: 12, padding: "4px 8px" }}
+                  onClick={() => {
+                    setProposedFare(String(calcResult.minAllowedFare));
+                    setErrorMsg("");
+                  }}
+                >
+                  Use Min Allowed ({formatINR(calcResult.minAllowedFare)})
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-outline btn-sm"
+                  style={{ fontSize: 12, padding: "4px 8px" }}
+                  onClick={() => {
+                    setProposedFare(String(calcResult.maxAllowedFare));
+                    setErrorMsg("");
+                  }}
+                >
+                  Use Max Allowed ({formatINR(calcResult.maxAllowedFare)})
+                </button>
+              </div>
+            )}
+          </div>
+        )}
         {successMsg && <div className="form-ok" style={{ marginBottom: 12 }}>{successMsg}</div>}
 
         <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
@@ -237,7 +280,7 @@ export default function LogisticsFareCalculator({ orderId = "ORD-GENERAL", onFar
             onClick={handleCalculate}
             disabled={loading}
           >
-            ?? Preview Standard Fare
+            📊 {t("lfcCalculate")}
           </button>
 
           <button
@@ -246,7 +289,7 @@ export default function LogisticsFareCalculator({ orderId = "ORD-GENERAL", onFar
             className="btn btn-primary"
             disabled={loading}
           >
-            {loading ? "Processing..." : "?? Approve & Save Fare to MongoDB"}
+            {loading ? t("submitting") : `💾 ${t("save") || "Save"}`}
           </button>
         </div>
       </form>
@@ -259,26 +302,26 @@ export default function LogisticsFareCalculator({ orderId = "ORD-GENERAL", onFar
               Auditable Fare Calculation Breakdown
             </h4>
             <span className="lfp-band-pill">
-              ??? Band: {formatINR(calcResult.minAllowedFare)} &ndash; {formatINR(calcResult.maxAllowedFare)}
+              ⚖️ Allowed ±10% Band: {formatINR(calcResult.minAllowedFare)} &ndash; {formatINR(calcResult.maxAllowedFare)}
             </span>
           </div>
 
           <table className="lfp-breakdown-table">
             <tbody>
               <tr>
-                <td>?? Distance Charge ({calcResult.distanceKm} km &times; {formatINR(calcResult.fuelRatePerKm)}/km)</td>
+                <td>📍 Distance Charge ({calcResult.distanceKm} km &times; {formatINR(calcResult.fuelRatePerKm)}/km)</td>
                 <td>{formatINR(calcResult.distanceCharge)}</td>
               </tr>
               <tr>
-                <td>?? Weight Tier Charge ({calcResult.weightTierLabel || `${calcResult.shipmentWeightKg} kg`})</td>
+                <td>⚖️ Weight Tier Charge ({calcResult.weightTierLabel || `${calcResult.shipmentWeightKg} kg`})</td>
                 <td>{formatINR(calcResult.weightTierCharge)}</td>
               </tr>
               <tr>
-                <td>?? Base Fare</td>
+                <td>🏷️ Base Fare</td>
                 <td>{formatINR(calcResult.baseFare)}</td>
               </tr>
               <tr style={{ background: "#e0f2fe", fontWeight: 800 }}>
-                <td>??? Standard Fare (Deterministic Base)</td>
+                <td>📐 Standard Fare (Deterministic Base)</td>
                 <td style={{ color: "#0369a1", fontSize: 15 }}>{formatINR(calcResult.standardFare)}</td>
               </tr>
               <tr>
@@ -290,7 +333,7 @@ export default function LogisticsFareCalculator({ orderId = "ORD-GENERAL", onFar
                 <td style={{ color: "#991b1b" }}>{formatINR(calcResult.maxAllowedFare)}</td>
               </tr>
               <tr style={{ background: "#dcfce7", fontSize: 16 }}>
-                <td><strong>?? Final Approved Fare</strong></td>
+                <td><strong>✓ Final Approved Fare</strong></td>
                 <td style={{ color: "#15803d", fontSize: 17 }}><strong>{formatINR(calcResult.finalApprovedFare || calcResult.standardFare)}</strong></td>
               </tr>
             </tbody>
@@ -301,7 +344,7 @@ export default function LogisticsFareCalculator({ orderId = "ORD-GENERAL", onFar
       {/* History List */}
       <div style={{ marginTop: 24 }}>
         <h4 style={{ fontSize: 15, fontWeight: 700, color: "#334155", marginBottom: 8 }}>
-          ?? Saved Logistics Fare History ({fareHistory.length})
+          📜 Saved Logistics Fare History ({fareHistory.length})
         </h4>
 
         {historyLoading && <p style={{ fontSize: 13, color: "#64748b" }}>Loading saved fare history...</p>}

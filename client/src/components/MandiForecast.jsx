@@ -1,18 +1,45 @@
 import { useState, useEffect, useMemo } from "react";
-import { fetchMandiPrices, fetchMandiStates, askMandiForecast } from "../api/mandi.js";
+import { fetchMarketRates, fetchMarketStates, askMandiForecast } from "../api/markets.js";
 import { useLanguage } from "../context/LanguageContext.jsx";
 
-const SAMPLE_PROMPTS = [
-  { label: "🍅 Will Tomato prices rise next week?", crop: "Tomato", question: "Will tomato prices rise next week in APMC mandis?" },
-  { label: "🌾 Best mandi for Wheat in MP?", crop: "Wheat", question: "What is the best APMC mandi to sell Wheat in Madhya Pradesh?" },
-  { label: "🧅 Onion price trend in Maharashtra?", crop: "Onion", question: "What is the 7-day onion price trend in Maharashtra?" },
-  { label: "🥔 Potato cold storage arrival forecast", crop: "Potato", question: "How will potato prices move as cold storage arrivals increase?" },
-];
+const SAMPLE_PROMPTS_BY_LANG = {
+  en: [
+    { label: "🍅 Will Tomato prices rise next week?", crop: "Tomato", question: "Will tomato prices rise next week in APMC mandis?" },
+    { label: "🌾 Best mandi for Wheat in MP?", crop: "Wheat", question: "What is the best APMC mandi to sell Wheat in Madhya Pradesh?" },
+    { label: "🧅 Onion price trend in Maharashtra?", crop: "Onion", question: "What is the 7-day onion price trend in Maharashtra?" },
+    { label: "🥔 Potato cold storage arrival forecast", crop: "Potato", question: "How will potato prices move as cold storage arrivals increase?" },
+  ],
+  or: [
+    { label: "🍅 ଆସନ୍ତା ସପ୍ତାହରେ ଟମାଟୋ ଦର ବଢ଼ିବ କି?", crop: "Tomato", question: "ମଣ୍ଡିରେ ଆସନ୍ତା ସପ୍ତାହରେ ଟମାଟୋ ଦର ବଢ଼ିବ କି?" },
+    { label: "🌾 ମଧ୍ୟପ୍ରଦେଶରେ ଗହମ ପାଇଁ ଭଲ ମଣ୍ଡି କେଉଁଟି?", crop: "Wheat", question: "ମଧ୍ୟପ୍ରଦେଶରେ ଗହମ ବିକ୍ରି ପାଇଁ ସବୁଠାରୁ ଭଲ ମଣ୍ଡି କେଉଁଟି?" },
+    { label: "🧅 ମହାରାଷ୍ଟ୍ରରେ ପିଆଜ ଦର ଟ୍ରେଣ୍ଡ କଣ?", crop: "Onion", question: "ମହାରାଷ୍ଟ୍ରରେ ପିଆଜର ୭-ଦିନର ଦର ଟ୍ରେଣ୍ଡ କଣ?" },
+    { label: "🥔 ଆଳୁ କୋଲ୍ଡ ଷ୍ଟୋରେଜ ଆଗମନ ପୂର୍ବାନୁମାନ", crop: "Potato", question: "ଆଳୁ କୋଲ୍ଡ ଷ୍ଟୋରେଜ ଆଗମନ ବଢ଼ିଲେ ଦର କିପରି ରହିବ?" },
+  ],
+  hi: [
+    { label: "🍅 क्या अगले हफ्ते टमाटर के भाव बढ़ेंगे?", crop: "Tomato", question: "क्या अगले हफ्ते मंडियों में टमाटर के भाव बढ़ेंगे?" },
+    { label: "🌾 एमपी में गेहूं बेचने के लिए सबसे अच्छी मंडी?", crop: "Wheat", question: "मध्य प्रदेश में गेहूं बेचने के लिए सबसे अच्छी मंडी कौन सी है?" },
+    { label: "🧅 महाराष्ट्र में प्याज के भाव का क्या रुझान है?", crop: "Onion", question: "महाराष्ट्र में प्याज का 7-दिवसीय भाव रुझान क्या है?" },
+    { label: "🥔 आलू कोल्ड स्टोरेज आवक पूर्वानुमान", crop: "Potato", question: "कोल्ड स्टोरेज आवक बढ़ने पर आलू के भाव कैसे रहेंगे?" },
+  ],
+  mr: [
+    { label: "🍅 पुढच्या आठवड्यात टोमॅटोचे भाव वाढतील का?", crop: "Tomato", question: "पुढच्या आठवड्यात बाजार समित्यांमध्ये टोमॅटोचे भाव वाढतील का?" },
+    { label: "🌾 एमपीमध्ये गहू विक्रीसाठी सर्वोत्तम मंडी?", crop: "Wheat", question: "मध्य प्रदेशात गहू विक्रीसाठी कोणती बाजार समिती सर्वात चांगली आहे?" },
+    { label: "🧅 महाराष्ट्रात कांद्याच्या दराचा कल काय आहे?", crop: "Onion", question: "महाराष्ट्रात कांद्याचा ७ दिवसांचा कल काय आहे?" },
+    { label: "🥔 बटाटा कोल्ड स्टोरेज आवक अंदाज", crop: "Potato", question: "कोल्ड स्टोरेज आवक वाढल्यावर बटाट्याचे दर कसे राहतील?" },
+  ],
+};
 
 const CATEGORIES = ["All", "Vegetables", "Grains & Cereals", "Fruits", "Spices & Cash Crops"];
+const CATEGORY_KEYS = {
+  All: "mfCategoryAll",
+  Vegetables: "mfCategoryVegetables",
+  "Grains & Cereals": "mfCategoryGrains",
+  Fruits: "mfCategoryFruits",
+  "Spices & Cash Crops": "mfCategorySpices",
+};
 
 export default function MandiForecast() {
-  const { t } = useLanguage();
+  const { t, language } = useLanguage();
   const [rates, setRates] = useState([]);
   const [states, setStates] = useState(["All States"]);
   const [selectedState, setSelectedState] = useState("All States");
@@ -25,6 +52,10 @@ export default function MandiForecast() {
   const [chatHistory, setChatHistory] = useState([]);
   const [aiLoading, setAiLoading] = useState(false);
 
+  const samplePrompts = useMemo(() => {
+    return SAMPLE_PROMPTS_BY_LANG[language] || SAMPLE_PROMPTS_BY_LANG.en;
+  }, [language]);
+
   useEffect(() => {
     loadStates();
     loadPrices();
@@ -35,7 +66,7 @@ export default function MandiForecast() {
   }, [selectedState, selectedCategory]);
 
   const loadStates = async () => {
-    const res = await fetchMandiStates();
+    const res = await fetchMarketStates();
     if (res.ok && res.data?.states) {
       setStates(res.data.states);
     }
@@ -43,7 +74,7 @@ export default function MandiForecast() {
 
   const loadPrices = async () => {
     setLoading(true);
-    const res = await fetchMandiPrices({
+    const res = await fetchMarketRates({
       state: selectedState,
       category: selectedCategory,
     });
@@ -60,6 +91,7 @@ export default function MandiForecast() {
       (r) =>
         r.commodity.toLowerCase().includes(q) ||
         (r.hindiName && r.hindiName.toLowerCase().includes(q)) ||
+        (r.odiaName && r.odiaName.toLowerCase().includes(q)) ||
         (r.state && r.state.toLowerCase().includes(q)) ||
         (r.mandi && r.mandi.toLowerCase().includes(q))
     );
@@ -144,7 +176,7 @@ export default function MandiForecast() {
 
         {/* Prompt Chips */}
         <div style={{ display: "flex", gap: "8px", flexWrap: "wrap", marginBottom: "16px" }}>
-          {SAMPLE_PROMPTS.map((p) => (
+          {samplePrompts.map((p) => (
             <button
               key={p.label}
               type="button"
@@ -307,7 +339,7 @@ export default function MandiForecast() {
             >
               {states.map((s) => (
                 <option key={s} value={s}>
-                  {s}
+                  {s === "All States" ? t("mfAllStates") : s}
                 </option>
               ))}
             </select>
@@ -331,7 +363,7 @@ export default function MandiForecast() {
             >
               {CATEGORIES.map((c) => (
                 <option key={c} value={c}>
-                  {c}
+                  {t(CATEGORY_KEYS[c] || c)}
                 </option>
               ))}
             </select>
@@ -380,6 +412,13 @@ export default function MandiForecast() {
               Math.max(0, ((crop.modalPrice - crop.minPrice) / (rangeWidth || 1)) * 100)
             );
 
+            const localizedCropName =
+              language === "or" && crop.odiaName
+                ? crop.odiaName
+                : (language === "hi" || language === "mr") && crop.hindiName
+                ? crop.hindiName
+                : crop.hindiName || crop.odiaName;
+
             return (
               <div
                 key={crop.id || crop.commodity}
@@ -423,7 +462,7 @@ export default function MandiForecast() {
                           {crop.commodity}
                         </h3>
                         <span style={{ fontSize: "12px", color: "#666" }}>
-                          {crop.hindiName ? `${crop.hindiName} · ` : ""}
+                          {localizedCropName ? `${localizedCropName} · ` : ""}
                           {crop.state || "India"}
                         </span>
                       </div>
@@ -477,7 +516,7 @@ export default function MandiForecast() {
                       </span>
                       {crop.retailPrice && (
                         <span style={{ fontSize: "12px", color: "#64748b" }}>
-                          {t("mfRetail")} <strong>₹{crop.retailPrice}/kg</strong>
+                          {t("mfRetail")} <strong>₹{crop.retailPrice}/{language === "or" ? "କେଜି" : language === "hi" ? "किलो" : "kg"}</strong>
                         </span>
                       )}
                     </div>
@@ -485,7 +524,7 @@ export default function MandiForecast() {
                     <div style={{ fontSize: "22px", fontWeight: "800", color: "#1b5e20" }}>
                       ₹{Number(crop.modalPrice).toLocaleString("en-IN")}{" "}
                       <span style={{ fontSize: "13px", fontWeight: "600", color: "#555" }}>
-                        / {crop.unit || "quintal"}
+                        / {language === "or" ? "କ୍ୱିଣ୍ଟାଲ" : language === "hi" ? "क्विंटल" : (crop.unit || "quintal")}
                       </span>
                     </div>
 
@@ -537,7 +576,15 @@ export default function MandiForecast() {
 
                 <button
                   type="button"
-                  onClick={() => handleAskAi(`Will ${crop.commodity} prices rise in ${crop.state || "local"} mandis next week?`)}
+                  onClick={() => {
+                    const askPrompt =
+                      language === "or"
+                        ? `${crop.commodity} (${crop.odiaName || ""}) ର ଆସନ୍ତା ସପ୍ତାହର ମଣ୍ଡି ଦର ଏବଂ ବିକ୍ରି ପରାମର୍ଶ କଣ?`
+                        : language === "hi"
+                        ? `क्या ${crop.commodity} (${crop.hindiName || ""}) के भाव अगले हफ्ते बढ़ेंगे?`
+                        : `Will ${crop.commodity} prices rise in ${crop.state || "local"} mandis next week?`;
+                    handleAskAi(askPrompt);
+                  }}
                   style={{
                     width: "100%",
                     background: "#e8f5e9",

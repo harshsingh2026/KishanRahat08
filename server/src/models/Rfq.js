@@ -141,6 +141,11 @@ const rfqSchema = new mongoose.Schema(
       enum: RFQ_STATUSES,
       default: "open",
     },
+    isDemo: {
+      type: Boolean,
+      default: false,
+      index: true,
+    },
   },
   { timestamps: true }
 );
@@ -167,4 +172,4 @@ rfqSchema.methods.toJSON = function () {
   return obj;
 };
 
-export default mongoose.model("Rfq", rfqSchema);
+export default mongoose.models.Rfq || mongoose.model("Rfq", rfqSchema);

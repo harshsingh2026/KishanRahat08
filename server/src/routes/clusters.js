@@ -1,4 +1,5 @@
 import { Router } from "express";
+import mongoose from "mongoose";
 import Cluster from "../models/Cluster.js";
 import Listing from "../models/Listing.js";
 import { authenticate, authorize } from "../middleware/auth.js";
@@ -144,6 +145,9 @@ router.post("/", async (req, res) => {
 router.get("/", async (req, res) => {
   const filter = { wholesalerId: req.user._id };
   if (req.query.status) filter.status = req.query.status;
+  if (mongoose.connection.readyState !== 1) {
+    return res.json({ success: true, count: 0, clusters: [] });
+  }
   try {
     const clusters = await Cluster.find(filter).sort({ createdAt: -1 });
     return res.json({ success: true, count: clusters.length, clusters });

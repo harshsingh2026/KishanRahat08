@@ -8,6 +8,7 @@ const ROLE_ICON = {
   buyer: "🏪",
   retailer: "🛒",
   logistics: "🚚",
+  admin: "🛡️",
 };
 
 /**

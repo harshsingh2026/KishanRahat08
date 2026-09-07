@@ -27,7 +27,6 @@ import backhaulRouter from "./routes/backhaul.js";
 import milkRunRouter from "./routes/milkRun.js";
 import transitClockRouter from "./routes/transitClock.js";
 import navigationRouter from "./routes/navigation.js";
-import mandiRouter from "./routes/mandi.js";
 import agentRouter from "./routes/agent.js";
 
 const app = express();
@@ -55,7 +54,6 @@ app.use("/api/voice", voiceRouter);
 app.use("/api/tracking", trackingRouter);
 app.use("/api/ai", aiRouter);
 app.use("/api/agent", agentRouter);
-app.use("/api/mandi", mandiRouter);
 app.use("/api/markets", marketsRouter);
 app.use("/api/listings", listingsRouter);
 app.use("/api/rfqs", rfqsRouter);

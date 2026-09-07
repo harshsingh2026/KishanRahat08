@@ -1,6 +1,7 @@
 import { useEffect, useState, useCallback } from "react";
 import { Link } from "react-router-dom";
 import { useLanguage } from "../context/LanguageContext.jsx";
+import { useVoiceContext } from "../context/VoiceActionContext.jsx";
 import { listProduce, createProduce, deleteProduce } from "../api/produce.js";
 
 const UNITS = ["kg", "quintal", "tonne", "dozen", "piece", "litre"];
@@ -39,6 +40,7 @@ const EMPTY_FORM = {
 
 export default function FarmerProduceManager() {
   const { t } = useLanguage();
+  const { registerSectionActions, unregisterSectionActions, setCurrentSelection } = useVoiceContext();
 
   const [produce, setProduce] = useState([]);
   const [loadState, setLoadState] = useState("loading");
@@ -154,8 +156,8 @@ export default function FarmerProduceManager() {
     return !Number.isFinite(num) ? "—" : "₹" + num.toLocaleString("en-IN");
   }
 
-  async function handleDelete(id) {
-    if (!window.confirm(t("fpmDeleteConfirm"))) return;
+  async function executeDelete(id, skipConfirm = false) {
+    if (!skipConfirm && !window.confirm(t("fpmDeleteConfirm"))) return;
     const res = await deleteProduce(id);
     if (res.ok) {
       setSuccess(t("fpmDeleteSuccess"));
@@ -164,6 +166,59 @@ export default function FarmerProduceManager() {
       setSubmitError(res.data?.message || t("fpmDeleteError"));
     }
   }
+
+  async function handleDelete(id) {
+    return executeDelete(id, false);
+  }
+
+  useEffect(() => {
+    registerSectionActions("crops", {
+      onOpen: () => {
+        openForm();
+      },
+      onCreate: (params) => {
+        openForm();
+        if (params && typeof params === "object") {
+          setForm((prev) => ({
+            ...prev,
+            cropName: params.cropName || prev.cropName,
+            quantity: params.quantity !== undefined ? String(params.quantity) : prev.quantity,
+            unit: params.unit || prev.unit,
+            expectedPrice: params.expectedPrice !== undefined ? String(params.expectedPrice) : prev.expectedPrice,
+          }));
+        }
+      },
+      onSelect: (itemOrCrop) => {
+        const queryStr = String(itemOrCrop || "").toLowerCase();
+        const found = produce.find(
+          (p) => p.cropName?.toLowerCase().includes(queryStr) || p._id === itemOrCrop || p.id === itemOrCrop
+        ) || produce[0];
+        if (found) {
+          setCurrentSelection({
+            type: "crop",
+            id: found._id || found.id,
+            title: found.cropName,
+            raw: found,
+          });
+        }
+      },
+      onDelete: async (cropNameOrId) => {
+        const found = produce.find(
+          (p) =>
+            p.cropName?.toLowerCase() === String(cropNameOrId).toLowerCase() ||
+            p._id === cropNameOrId ||
+            p.id === cropNameOrId
+        );
+        if (found) {
+          await executeDelete(found._id || found.id, true);
+        }
+      },
+    });
+
+    return () => {
+      unregisterSectionActions("crops");
+    };
+  }, [registerSectionActions, unregisterSectionActions, produce, setCurrentSelection]);
 
   async function handleSubmit(event) {
     event.preventDefault();
@@ -177,6 +232,10 @@ export default function FarmerProduceManager() {
 
     setSubmitting(true);
     const finalCropName = form.cropName === "Other" ? form.customCropName : form.cropName;
+    const safeHarvestDate = form.harvestDate && !isNaN(new Date(form.harvestDate).getTime())
+      ? new Date(form.harvestDate).toISOString()
+      : undefined;
+
     const payload = {
       cropName: String(finalCropName).trim(),
       variety: form.variety ? String(form.variety).trim() : "",
@@ -184,7 +243,7 @@ export default function FarmerProduceManager() {
       unit: form.unit,
       expectedPrice: Number(form.expectedPrice),
       qualityGrade: form.qualityGrade || "B",
-      harvestDate: form.harvestDate ? new Date(form.harvestDate).toISOString() : undefined,
+      harvestDate: safeHarvestDate,
       location: form.location ? String(form.location).trim() : "",
       images: form.images,
       slotDate: form.slotDate,

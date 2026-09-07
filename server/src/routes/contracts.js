@@ -4,8 +4,17 @@ import Contract, {
   DEFAULT_ESCROW_PERCENT,
 } from "../models/Contract.js";
 import Shipment from "../models/Shipment.js";
+import Listing from "../models/Listing.js";
+import Produce from "../models/Produce.js";
 import User from "../models/User.js";
 import mongoose from "mongoose";
+import { findDevUserById, findDevUserByMobile } from "../models/DevUserStore.js";
+import {
+  DEV_CONTRACTS,
+  findDevContractsByBuyer,
+  findDevContractById,
+  createDevContract,
+} from "../models/DevContractStore.js";
 import { authenticate, authorize } from "../middleware/auth.js";
 
 const router = Router();
@@ -97,42 +106,97 @@ router.post("/", async (req, res) => {
   const escrowAdvance = calculateEscrowAdvance(contractValue, escrowPercent);
 
   let finalSellerId = body.sellerId;
-  if (mongoose.Types.ObjectId.isValid(body.sellerId)) {
-    const farmer = await User.findById(body.sellerId);
-    if (!farmer) {
-      return res.status(404).json({ error: "validation", message: "Seller (farmer) not found." });
+  let farmer = null;
+  if (mongoose.connection.readyState === 1) {
+    if (mongoose.Types.ObjectId.isValid(body.sellerId)) {
+      farmer = await User.findById(body.sellerId).catch(() => null);
+    } else {
+      farmer = await User.findOne({ mobile: body.sellerId }).catch(() => null);
     }
-  } else {
-    const farmer = await User.findOne({ mobile: body.sellerId });
-    if (!farmer) {
-      return res.status(404).json({ error: "validation", message: "Seller (farmer) not found with this mobile number." });
-    }
-    finalSellerId = farmer._id;
+  }
+  if (!farmer) {
+    farmer = findDevUserById(body.sellerId) || findDevUserByMobile(body.sellerId);
+  }
+  if (farmer) {
+    finalSellerId = farmer._id || farmer.id || body.sellerId;
   }
 
   try {
     const harvestDate = body.harvestDate ? new Date(body.harvestDate) : null;
+    let contract = null;
 
-    const contract = await Contract.create({
-      buyerId: req.user._id,
-      sellerId: finalSellerId,
-      listingId: body.listingId || null,
-      rfqId: body.rfqId || null,
-      cropName: body.cropName.trim(),
-      variety: body.variety ? body.variety.trim() : "",
-      qualityGrade: grade,
-      quantity,
-      unit: body.unit,
-      unitPrice,
-      contractValue,
-      escrowPercent,
-      escrowAdvance,
-      harvestDate: harvestDate && !isNaN(harvestDate.getTime()) ? harvestDate : undefined,
-      expectedDeliveryStart: start,
-      expectedDeliveryEnd: end,
-      notes: body.notes ? body.notes.trim() : "",
-      status: "draft",
-    });
+    if (mongoose.connection.readyState === 1) {
+      try {
+        contract = await Contract.create({
+          buyerId: req.user._id,
+          sellerId: finalSellerId,
+          listingId: body.listingId || null,
+          rfqId: body.rfqId || null,
+          cropName: body.cropName.trim(),
+          variety: body.variety ? body.variety.trim() : "",
+          qualityGrade: grade,
+          quantity,
+          unit: body.unit,
+          unitPrice,
+          contractValue,
+          escrowPercent,
+          escrowAdvance,
+          harvestDate: harvestDate && !isNaN(harvestDate.getTime()) ? harvestDate : undefined,
+          expectedDeliveryStart: start,
+          expectedDeliveryEnd: end,
+          notes: body.notes ? body.notes.trim() : "",
+          status: "draft",
+        });
+      } catch (dbErr) {
+        console.warn("MongoDB Contract.create fallback:", dbErr.message);
+      }
+    }
+
+    if (!contract) {
+      contract = createDevContract({
+        buyerId: req.user._id || req.user.id,
+        sellerId: finalSellerId,
+        listingId: body.listingId || null,
+        rfqId: body.rfqId || null,
+        cropName: body.cropName.trim(),
+        variety: body.variety ? body.variety.trim() : "",
+        qualityGrade: grade,
+        quantity,
+        unit: body.unit,
+        unitPrice,
+        contractValue,
+        escrowPercent,
+        escrowAdvance,
+        harvestDate: harvestDate && !isNaN(harvestDate.getTime()) ? harvestDate : undefined,
+        expectedDeliveryStart: start,
+        expectedDeliveryEnd: end,
+        notes: body.notes ? body.notes.trim() : "",
+        status: "draft",
+      });
+    }
+
+    // If linked to a listing, reserve/deduct the quantity
+    if (body.listingId && mongoose.Types.ObjectId.isValid(body.listingId)) {
+      try {
+        const listing = await Listing.findById(body.listingId);
+        if (listing) {
+          listing.quantity = Math.max(0, listing.quantity - quantity);
+          if (listing.quantity === 0) listing.status = "reserved";
+          await listing.save();
+          if (listing.produceId) {
+            const prod = await Produce.findById(listing.produceId);
+            if (prod) {
+              prod.quantity = Math.max(0, prod.quantity - quantity);
+              if (prod.quantity === 0) prod.status = "reserved";
+              await prod.save();
+            }
+          }
+        }
+      } catch (listErr) {
+        console.warn("Could not reserve listing inventory for contract:", listErr.message);
+      }
+    }
+
     return res.status(201).json({ success: true, contract });
   } catch (err) {
     console.error("Create contract error:", err.message);
@@ -146,30 +210,53 @@ router.post("/", async (req, res) => {
 // GET /api/contracts
 // List forward contracts created by the authenticated wholesaler.
 router.get("/", async (req, res) => {
-  const filter = { buyerId: req.user._id };
-  if (req.query.status) filter.status = req.query.status;
+  const userId = req.user._id;
+  if (mongoose.connection.readyState !== 1) {
+    const devContracts = findDevContractsByBuyer(userId, { includeDemo: true });
+    return res.json({ success: true, count: devContracts.length, contracts: devContracts });
+  }
   try {
+    const filter = {
+      $or: [
+        { buyerId: userId },
+        { isDemo: true },
+      ],
+    };
+    if (req.query.status) filter.status = req.query.status;
     const contracts = await Contract.find(filter).sort({ createdAt: -1 });
     return res.json({ success: true, count: contracts.length, contracts });
   } catch (err) {
     console.error("List contracts error:", err.message);
-    return res.status(500).json({
-      error: "server_error",
-      message: "Could not fetch contracts. Please try again later.",
-    });
+    const devContracts = findDevContractsByBuyer(userId, { includeDemo: true });
+    return res.json({ success: true, count: devContracts.length, contracts: devContracts });
   }
 });
 
 // GET /api/contracts/:id
 // Fetch a single contract by id.
 router.get("/:id", async (req, res) => {
+  if (mongoose.connection.readyState !== 1) {
+    const contract = findDevContractById(req.params.id);
+    if (!contract) {
+      return res.status(404).json({ error: "not_found", message: "Contract not found." });
+    }
+    return res.json({ success: true, contract });
+  }
   try {
-    const contract = await Contract.findOne({ _id: req.params.id, buyerId: req.user._id });
+    let contract = await Contract.findOne({
+      _id: req.params.id,
+      $or: [{ buyerId: req.user._id }, { isDemo: true }],
+    });
+    if (!contract) {
+      contract = findDevContractById(req.params.id);
+    }
     if (!contract) {
       return res.status(404).json({ error: "not_found", message: "Contract not found." });
     }
     return res.json({ success: true, contract });
   } catch (err) {
+    const contract = findDevContractById(req.params.id);
+    if (contract) return res.json({ success: true, contract });
     return res.status(500).json({
       error: "server_error",
       message: "Could not fetch contract. Please try again later.",
@@ -199,8 +286,26 @@ router.patch("/:id/status", async (req, res) => {
       message: "Invalid status.",
     });
   }
+
+  if (mongoose.connection.readyState !== 1) {
+    const devContract = findDevContractById(req.params.id);
+    if (!devContract) {
+      return res.status(404).json({ error: "not_found", message: "Contract not found." });
+    }
+    devContract.status = body.status;
+    devContract.statusLog.push({ status: body.status, note: body.note || "" });
+    if (body.status === "escrow_paid") {
+      devContract.payment.advanceStatus = "escrow_held";
+      devContract.payment.paidAt = new Date();
+    }
+    return res.json({ success: true, contract: devContract });
+  }
+
   try {
-    const contract = await Contract.findOne({ _id: req.params.id, buyerId: req.user._id });
+    const contract = await Contract.findOne({
+      _id: req.params.id,
+      $or: [{ buyerId: req.user._id }, { isDemo: true }],
+    });
     if (!contract) {
       return res.status(404).json({ error: "not_found", message: "Contract not found." });
     }
@@ -237,9 +342,64 @@ router.post("/:id/logistics", async (req, res) => {
     });
   }
 
+  if (mongoose.connection.readyState !== 1) {
+    const contract = findDevContractById(req.params.id);
+    if (!contract) {
+      return res.status(404).json({ error: "not_found", message: "Contract not found." });
+    }
+    if (contract.logisticsMode && contract.logisticsMode !== "") {
+      return res.status(409).json({
+        error: "conflict",
+        message: `Logistics mode already set to '${contract.logisticsMode}'. Cannot change after selection.`,
+        contract,
+      });
+    }
+    if (logisticsMode === "PLATFORM") {
+      contract.logisticsMode = "PLATFORM";
+      contract.shipmentId = `SH-DEV-${Date.now().toString(36).toUpperCase()}`;
+      contract.statusLog.push({
+        status: contract.status,
+        note: `Logistics mode set to PLATFORM. Shipment ${contract.shipmentId} created.`,
+      });
+      return res.json({
+        success: true,
+        logisticsMode: "PLATFORM",
+        message: "Platform logistics assigned. Delivery task created.",
+        shipment: { id: contract.shipmentId, trackingNumber: contract.shipmentId, status: "assigned" },
+        contract,
+      });
+    } else {
+      const dateStr = new Date().toISOString().slice(0, 10).replace(/-/g, "");
+      const random = Math.random().toString(36).slice(2, 8).toUpperCase();
+      const gatePassId = `GP-${dateStr}-${random}`;
+      contract.logisticsMode = "SELF_PICKUP";
+      contract.gatePass = {
+        gatePassId,
+        pickupLocation: pickupLocation || contract.notes || "Farmer's farm (as per contract)",
+        pickupDateTime: pickupDateTime ? new Date(pickupDateTime) : undefined,
+        status: "issued",
+        generatedAt: new Date(),
+      };
+      contract.statusLog.push({
+        status: contract.status,
+        note: `Logistics mode set to SELF_PICKUP. Gate-pass ${gatePassId} issued.`,
+      });
+      return res.json({
+        success: true,
+        logisticsMode: "SELF_PICKUP",
+        message: "Gate-pass generated successfully.",
+        gatePass: contract.gatePass,
+        contract,
+      });
+    }
+  }
+
   let contract;
   try {
-    contract = await Contract.findOne({ _id: req.params.id, buyerId: req.user._id });
+    contract = await Contract.findOne({
+      _id: req.params.id,
+      $or: [{ buyerId: req.user._id }, { isDemo: true }],
+    });
   } catch {
     return res.status(400).json({ error: "validation", message: "Invalid contract ID." });
   }
@@ -270,9 +430,7 @@ router.post("/:id/logistics", async (req, res) => {
     if (logisticsMode === "PLATFORM") {
       // Create a Shipment record linked to this contract
       const shipment = new Shipment({
-        // Shipment.orderId references Order, but we repurpose for contracts here
-        // by using a dummy or derived reference. We use contract._id cast in a note.
-        orderId: contract._id, // reusing orderId field to track the source contract
+        orderId: contract._id,
         pickupAddress: contract.notes || "",
         deliveryAddress: pickupLocation || "",
         status: "assigned",
@@ -284,6 +442,7 @@ router.post("/:id/logistics", async (req, res) => {
             actor: "system",
           },
         ],
+        isDemo: Boolean(contract.isDemo),
       });
       await shipment.save();
 

@@ -10,6 +10,8 @@
 
 import { useState, useEffect, useCallback } from "react";
 import { useLanguage } from "../context/LanguageContext.jsx";
+import { useVoiceContext } from "../context/VoiceActionContext.jsx";
+import LiveTrackingMap from "./LiveTrackingMap.jsx";
 import {
   fetchFarmerOrders,
   fetchOrderTracking,
@@ -31,10 +33,22 @@ const STATUS_LABELS = {
   delivered: { label: "Delivered", color: "#2e7d32", bg: "#e8f5e9" },
   cancelled: { label: "Cancelled", color: "#c62828", bg: "#ffebee" },
   pending: { label: "Pending", color: "#555", bg: "#f5f5f5" },
+  // Canonical Delivery State Machine Statuses (Part 6)
+  CREATED: { label: "Created", color: "#1565c0", bg: "#e3f2fd" },
+  ASSIGNED: { label: "Assigned", color: "#6a1b9a", bg: "#f3e5f5" },
+  EN_ROUTE_TO_PICKUP: { label: "En Route to Pickup", color: "#0284c7", bg: "#e0f2fe" },
+  ARRIVED_PICKUP: { label: "Arrived at Pickup", color: "#e65100", bg: "#fff3e0" },
+  PICKED_UP: { label: "Picked Up", color: "#16a34a", bg: "#dcfce7" },
+  IN_TRANSIT: { label: "In Transit", color: "#2563eb", bg: "#dbeafe" },
+  ARRIVED_DELIVERY: { label: "Arrived at Delivery", color: "#d97706", bg: "#fef3c7" },
+  DELIVERED: { label: "Delivered", color: "#15803d", bg: "#dcfce7" },
+  COMPLETED: { label: "Completed", color: "#047857", bg: "#d1fae5" },
+  CANCELLED: { label: "Cancelled", color: "#b91c1c", bg: "#fee2e2" },
 };
 
-function StatusBadge({ status }) {
-  const s = STATUS_LABELS[status] || STATUS_LABELS.pending;
+function StatusBadge({ status, deliveryStatus }) {
+  const key = deliveryStatus || status;
+  const s = STATUS_LABELS[key] || STATUS_LABELS[status] || STATUS_LABELS.pending;
   return (
     <span style={{ background: s.bg, color: s.color, border: `1px solid ${s.color}40`, borderRadius: "20px", padding: "2px 10px", fontSize: "11px", fontWeight: "700", textTransform: "uppercase", letterSpacing: "0.5px" }}>
       {s.label}
@@ -69,10 +83,12 @@ function OtpExpiry({ expiresAt }) {
 
 export default function LiveDeliveryTracker() {
   const { t } = useLanguage();
+  const { registerSectionActions, unregisterSectionActions, setCurrentSelection } = useVoiceContext();
 
   const [orders, setOrders] = useState([]);
   const [ordersLoading, setOrdersLoading] = useState(true);
   const [ordersError, setOrdersError] = useState("");
+  const [statusFilter, setStatusFilter] = useState("all");
 
   const [selectedOrderId, setSelectedOrderId] = useState(null);
   const [tracking, setTracking] = useState(null);
@@ -112,7 +128,34 @@ export default function LiveDeliveryTracker() {
       const msg = res.data?.message || "Could not load orders. Database may be unavailable.";
       setOrdersError(msg);
     }
-  }, []);
+  }, [selectedOrderId]);
+
+  // Register section actions for voice control
+  useEffect(() => {
+    registerSectionActions("orders", {
+      onFilter: (params) => {
+        const filterKey = typeof params === "string" ? params : (params?.filter || params?.status || "all");
+        setStatusFilter(filterKey.toLowerCase().includes("pending") ? "pending" : "all");
+        return { ok: true, filter: filterKey };
+      },
+      onShow: (params) => {
+        const filterKey = typeof params === "string" ? params : (params?.filter || params?.status || "all");
+        setStatusFilter(filterKey.toLowerCase().includes("pending") ? "pending" : "all");
+        return { ok: true, filter: filterKey };
+      },
+      onSelect: (itemOrQuery) => {
+        const targetId = itemOrQuery?.id || itemOrQuery?._id || itemOrQuery;
+        if (targetId) {
+          setSelectedOrderId(targetId);
+          loadTracking(targetId);
+        }
+      },
+    });
+
+    return () => {
+      unregisterSectionActions("orders");
+    };
+  }, [registerSectionActions, unregisterSectionActions]);
 
   // Load real tracking for selected order
   const loadTracking = useCallback(async (orderId) => {
@@ -278,6 +321,26 @@ export default function LiveDeliveryTracker() {
         </div>
       </div>
 
+      {/* Filter Tabs: All vs Pending */}
+      <div style={{ display: "flex", gap: "8px", marginBottom: "12px" }}>
+        <button
+          type="button"
+          className={`btn ${statusFilter === "all" ? "btn-primary" : "btn-outline"}`}
+          onClick={() => setStatusFilter("all")}
+          style={{ fontSize: "12px", padding: "4px 12px", borderRadius: "16px" }}
+        >
+          All Orders ({orders.length})
+        </button>
+        <button
+          type="button"
+          className={`btn ${statusFilter === "pending" ? "btn-primary" : "btn-outline"}`}
+          onClick={() => setStatusFilter("pending")}
+          style={{ fontSize: "12px", padding: "4px 12px", borderRadius: "16px" }}
+        >
+          Pending Orders ({orders.filter((o) => o.status !== "delivered" && o.status !== "completed" && o.status !== "cancelled").length})
+        </button>
+      </div>
+
       {/* Order Selector Tabs */}
       {ordersLoading ? (
         <div style={{ padding: "12px", color: "#666", fontSize: "13px" }}>Loading your orders…</div>
@@ -285,13 +348,19 @@ export default function LiveDeliveryTracker() {
         <div style={{ background: "#ffebee", color: "#c62828", border: "1px solid #ef9a9a", borderRadius: "8px", padding: "12px", fontSize: "13px", marginBottom: "12px" }}>
           ⚠️ {ordersError}
         </div>
-      ) : orders.length === 0 ? (
+      ) : (statusFilter === "pending"
+          ? orders.filter((o) => o.status !== "delivered" && o.status !== "completed" && o.status !== "cancelled")
+          : orders
+        ).length === 0 ? (
         <div style={{ padding: "16px", color: "#666", fontSize: "13px", background: "#f9f9f9", borderRadius: "8px" }}>
-          No orders yet. Your confirmed contracts will appear here for live tracking.
+          {statusFilter === "pending" ? "No pending orders found." : "No orders yet. Your confirmed contracts will appear here for live tracking."}
         </div>
       ) : (
         <div style={{ display: "flex", gap: "8px", overflowX: "auto", marginBottom: "16px", paddingBottom: "4px" }}>
-          {orders.map((ord) => (
+          {(statusFilter === "pending"
+            ? orders.filter((o) => o.status !== "delivered" && o.status !== "completed" && o.status !== "cancelled")
+            : orders
+          ).map((ord) => (
             <button
               key={ord.id}
               type="button"
@@ -314,7 +383,17 @@ export default function LiveDeliveryTracker() {
           <button type="button" onClick={() => loadTracking(selectedOrderId)} style={{ marginLeft: "12px", fontSize: "12px", color: "#1565c0", background: "none", border: "none", cursor: "pointer", textDecoration: "underline" }}>Retry</button>
         </div>
       ) : tracking ? (
-        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(300px, 1fr))", gap: "20px" }}>
+        <>
+          {/* Live Map — real pickup/driver/dropoff coordinates from tracking payload */}
+          <LiveTrackingMap
+            orderId={tracking.orderId}
+            pickupCoordinates={tracking.pickupCoordinates}
+            dropoffCoordinates={tracking.dropoffCoordinates}
+            dropoffAddress={tracking.deliveryAddress}
+            height="360px"
+          />
+
+          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(300px, 1fr))", gap: "20px" }}>
 
           {/* Left Column: Live Progress & Driver Info */}
           <div style={{ background: "#f9fbf9", border: "1px solid #c8e6c9", borderRadius: "12px", padding: "16px" }}>
@@ -322,7 +401,7 @@ export default function LiveDeliveryTracker() {
               <span style={{ fontWeight: "700", fontSize: "16px", color: "#2e7d32" }}>
                 📦 {tracking.crop} ({tracking.quantity})
               </span>
-              <StatusBadge status={tracking.status} />
+              <StatusBadge status={tracking.status} deliveryStatus={tracking.deliveryStatus} />
             </div>
 
             {/* Live Progress Bar */}
@@ -507,6 +586,7 @@ export default function LiveDeliveryTracker() {
 
           </div>
         </div>
+        </>
       ) : selectedOrderId ? null : null}
     </section>
   );

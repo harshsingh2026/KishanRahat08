@@ -1,11 +1,19 @@
 import { Router } from "express";
 import mongoose from "mongoose";
 import NavigationTrip from "../models/NavigationTrip.js";
+import Shipment from "../models/Shipment.js";
+import Order from "../models/Order.js";
+import Contract from "../models/Contract.js";
 import { authenticate, authorize } from "../middleware/auth.js";
+import { getAllDevShipments, findDevOrderById } from "../models/DevOrderStore.js";
+import { findDevUserById } from "../models/DevUserStore.js";
+import { geoPointToLatLng } from "../utils/coords.js";
 
 const router = Router();
 router.use(authenticate);
 
+// In-memory fallback store for trips created while MongoDB is unavailable.
+// No demo data is pre-seeded here — only trips started by real drivers.
 const FALLBACK_TRIPS = new Map();
 
 function getUser(user) {
@@ -20,6 +28,226 @@ function safeTrip(trip) {
 function generateNavigationId() {
   return `NAV-${Date.now().toString(36).toUpperCase()}-${Math.random().toString(36).slice(2, 6).toUpperCase()}`;
 }
+
+/**
+ * Allow viewing a trip if the user is the driver, a logistics/admin user, or a
+ * buyer/seller party of the linked order or contract.
+ */
+async function canViewTrip(user, trip) {
+  const userId = String(user?._id || user?.id || "");
+  const roles = user?.roles || [user?.role, user?.primaryRole].filter(Boolean);
+  const isLogistics =
+    roles.includes("logistics") ||
+    roles.includes("admin") ||
+    user?.role === "logistics" ||
+    user?.role === "admin";
+  if (isLogistics) return true;
+  if (trip.driverId && String(trip.driverId) === userId) return true;
+
+  const orderId = trip.orderId;
+  if (!orderId || mongoose.connection.readyState !== 1) return false;
+  try {
+    const doc =
+      (await Order.findOne({ _id: orderId }).lean()) ||
+      (await Contract.findOne({ _id: orderId }).lean());
+    if (doc) {
+      const sellerId = String(doc.sellerId?._id || doc.sellerId);
+      const buyerId = String(doc.buyerId?._id || doc.buyerId);
+      if (sellerId === userId || buyerId === userId) return true;
+    }
+    const docNum =
+      (await Order.findOne({ orderNumber: String(orderId).toUpperCase() }).lean()) ||
+      (await Contract.findOne({ contractNumber: String(orderId).toUpperCase() }).lean());
+    if (docNum) {
+      const sellerId = String(docNum.sellerId?._id || docNum.sellerId);
+      const buyerId = String(docNum.buyerId?._id || docNum.buyerId);
+      if (sellerId === userId || buyerId === userId) return true;
+    }
+  } catch (_) {}
+  return false;
+}
+
+// GET /api/navigation/tasks
+// Fetch pending and active delivery tasks from real MongoDB shipments
+router.get("/tasks", authorize("logistics"), async (req, res) => {
+  const driverId = req.user._id;
+  try {
+    let shipments = [];
+    if (mongoose.connection.readyState === 1) {
+      shipments = await Shipment.find({
+        $or: [
+          { logisticsPartnerId: null, status: { $in: ["assigned", "scheduled", "at_pickup", "in_transit"] } },
+          { logisticsPartnerId: driverId, status: { $nin: ["cancelled"] } },
+          { isDemo: true },
+        ],
+      })
+        .sort({ createdAt: -1 })
+        .limit(30);
+    }
+    if (!shipments || shipments.length === 0) {
+      shipments = getAllDevShipments();
+    }
+
+    const tasks = [];
+    for (const sh of shipments) {
+      let order = null;
+      let contract = null;
+      if (mongoose.connection.readyState === 1) {
+        try {
+          order = await Order.findById(sh.orderId).populate("sellerId buyerId").lean();
+        } catch {}
+        if (!order) {
+          try {
+            contract = await Contract.findById(sh.orderId).populate("sellerId buyerId").lean();
+          } catch {}
+        }
+      }
+      if (!order && sh.orderId) {
+        order = findDevOrderById(sh.orderId);
+      }
+
+      let seller = order?.sellerId || contract?.sellerId || {};
+      if (typeof seller === "string" || mongoose.Types.ObjectId.isValid(seller)) {
+        seller = findDevUserById(seller) || { _id: seller };
+      }
+      if (!seller?.name && sh.sellerId) {
+        seller = findDevUserById(sh.sellerId) || { _id: sh.sellerId };
+      }
+
+      let buyer = order?.buyerId || contract?.buyerId || {};
+      if (typeof buyer === "string" || mongoose.Types.ObjectId.isValid(buyer)) {
+        buyer = findDevUserById(buyer) || { _id: buyer };
+      }
+      if (!buyer?.name && sh.buyerId) {
+        buyer = findDevUserById(sh.buyerId) || { _id: sh.buyerId };
+      }
+
+      const cropName =
+        order?.items?.[0]?.cropName ||
+        contract?.crop ||
+        "Agri Produce";
+      const quantity =
+        order?.items?.[0]?.quantity ||
+        contract?.agreedQuantity ||
+        contract?.committedQuantity ||
+        100;
+      const unit = order?.items?.[0]?.unit || contract?.unit || "kg";
+
+      // Extract real pickup coordinates: prioritize shipment, then order, then seller profile
+      let pickupCoords = null;
+      if (
+        Array.isArray(sh.pickupCoordinates) &&
+        sh.pickupCoordinates.length === 2 &&
+        (sh.pickupCoordinates[0] !== 0 || sh.pickupCoordinates[1] !== 0)
+      ) {
+        pickupCoords = [Number(sh.pickupCoordinates[0]), Number(sh.pickupCoordinates[1])];
+      } else if (
+        Array.isArray(order?.pickupCoordinates) &&
+        order.pickupCoordinates.length === 2 &&
+        (order.pickupCoordinates[0] !== 0 || order.pickupCoordinates[1] !== 0)
+      ) {
+        pickupCoords = [Number(order.pickupCoordinates[0]), Number(order.pickupCoordinates[1])];
+      } else if (
+        Array.isArray(seller?.coordinates?.coordinates) &&
+        seller.coordinates.coordinates.length === 2 &&
+        (seller.coordinates.coordinates[0] !== 0 || seller.coordinates.coordinates[1] !== 0)
+      ) {
+        pickupCoords = [seller.coordinates.coordinates[1], seller.coordinates.coordinates[0]];
+      }
+
+      // Extract real dropoff coordinates: prioritize shipment, then order, then buyer profile
+      let dropoffCoords = null;
+      if (
+        Array.isArray(sh.deliveryCoordinates) &&
+        sh.deliveryCoordinates.length === 2 &&
+        (sh.deliveryCoordinates[0] !== 0 || sh.deliveryCoordinates[1] !== 0)
+      ) {
+        dropoffCoords = [Number(sh.deliveryCoordinates[0]), Number(sh.deliveryCoordinates[1])];
+      } else if (order?.deliveryCoordinates?.coordinates) {
+        // Order.deliveryCoordinates.coordinates is stored as [lat, lng] by POST /api/orders
+        // but as GeoJSON [lng, lat] by the demo seed data. geoPointToLatLng resolves the
+        // ambiguity (India-aware) so the drop-off marker is never placed on a wrong
+        // hemisphere/continent (previously a blind [1],[0] swap misplaced Delhi as lat 77).
+        dropoffCoords = geoPointToLatLng(order.deliveryCoordinates);
+      } else if (
+        Array.isArray(buyer?.coordinates?.coordinates) &&
+        buyer.coordinates.coordinates.length === 2 &&
+        (buyer.coordinates.coordinates[0] !== 0 || buyer.coordinates.coordinates[1] !== 0)
+      ) {
+        dropoffCoords = [buyer.coordinates.coordinates[1], buyer.coordinates.coordinates[0]];
+      }
+
+      // Check if an existing navigation trip has live vehicle coordinates
+      let vehicleCoords = null;
+      let activeTrip = null;
+      if (mongoose.connection.readyState === 1) {
+        try {
+          activeTrip = await NavigationTrip.findOne({
+            $or: [{ shipmentId: String(sh._id) }, { orderId: String(sh.orderId) }],
+            status: { $nin: ["completed", "cancelled"] },
+          }).sort({ updatedAt: -1 });
+          if (
+            Array.isArray(activeTrip?.currentLocation?.coordinates) &&
+            activeTrip.currentLocation.coordinates.length === 2 &&
+            (activeTrip.currentLocation.coordinates[0] !== 0 || activeTrip.currentLocation.coordinates[1] !== 0)
+          ) {
+            const [c0, c1] = activeTrip.currentLocation.coordinates;
+            // In India: longitude is ~68-98, latitude is ~8-37
+            if (c0 > 50 && c1 < 45) {
+              vehicleCoords = [c1, c0];
+            } else {
+              vehicleCoords = [c0, c1];
+            }
+          }
+        } catch (_) {}
+      }
+
+      const pickupAddr =
+        sh.pickupAddress ||
+        order?.pickupAddress ||
+        (typeof seller?.location === "string" ? seller.location : "") ||
+        `${seller?.name || "Farmer"}'s Farm Gate`;
+
+      const dropoffAddr =
+        sh.deliveryAddress ||
+        order?.deliveryAddress ||
+        (typeof buyer?.location === "string" ? buyer.location : "") ||
+        `${buyer?.name || "Buyer"}'s Facility`;
+
+      tasks.push({
+        id: sh._id.toString(),
+        shipmentId: sh._id.toString(),
+        orderId: sh.orderId?.toString(),
+        trackingNumber: sh.trackingNumber,
+        label: `${cropName} Delivery — ${quantity} ${unit}`,
+        pickupAddress: pickupAddr,
+        dropoffAddress: dropoffAddr,
+        pickupCoordinates: pickupCoords,
+        dropoffCoordinates: dropoffCoords,
+        vehicleCoordinates: vehicleCoords,
+        status: sh.status,
+        deliveryStatus: sh.deliveryStatus || order?.deliveryStatus || "CREATED",
+        pickedUp: Boolean(sh.pickedUp),
+        delivered: Boolean(sh.delivered),
+        sellerName: seller?.name || "Seller",
+        buyerName: buyer?.name || "Buyer",
+        task: `Task #${sh.trackingNumber}`,
+        activeNavigationId: activeTrip?.navigationId || null,
+      });
+    }
+
+    if (tasks.length === 0) {
+      // No real shipment tasks available — return an empty list rather than
+      // fabricating demo trips with fake coordinates.
+      return res.json({ success: true, count: 0, tasks: [] });
+    }
+
+    return res.json({ success: true, count: tasks.length, tasks });
+  } catch (err) {
+    console.error("Fetch navigation tasks error:", err.message);
+    return res.status(500).json({ error: "server_error", message: err.message });
+  }
+});
 
 // POST /api/navigation/start
 // Start a navigation trip for the authenticated driver.
@@ -65,6 +293,27 @@ router.post("/start", authorize("logistics"), async (req, res) => {
   if (mongoose.connection.readyState === 1) {
     try {
       const trip = await NavigationTrip.create(payload);
+
+      // Associate shipment with this driver
+      if (shipmentId) {
+        if (mongoose.Types.ObjectId.isValid(shipmentId)) {
+          await Shipment.findByIdAndUpdate(shipmentId, {
+            logisticsPartnerId: req.user._id,
+            status: "at_pickup",
+          });
+        } else {
+          await Shipment.findOneAndUpdate(
+            { trackingNumber: shipmentId },
+            { logisticsPartnerId: req.user._id, status: "at_pickup" }
+          );
+        }
+      } else if (orderId) {
+        await Shipment.findOneAndUpdate(
+          { orderId },
+          { logisticsPartnerId: req.user._id, status: "at_pickup" }
+        );
+      }
+
       return res.status(201).json({ success: true, trip: safeTrip(trip) });
     } catch (err) {
       console.error("Start navigation DB error:", err.message);
@@ -85,9 +334,9 @@ router.post("/start", authorize("logistics"), async (req, res) => {
 });
 
 // GET /api/navigation/:navigationId
-// Fetch a trip by id (only owner driver).
+// Fetch a trip by id. Accessible to the owner driver, logistics/admin users,
+// and the buyer/seller parties of the linked order/contract.
 router.get("/:navigationId", async (req, res) => {
-  const driverId = String(req.user._id || req.user.id);
   const navigationId = req.params.navigationId;
 
   let trip = null;
@@ -103,8 +352,9 @@ router.get("/:navigationId", async (req, res) => {
   if (!trip) {
     return res.status(404).json({ error: "not_found", message: "Navigation trip not found." });
   }
-  if (String(trip.driverId || trip.driverId) !== driverId) {
-    return res.status(403).json({ error: "forbidden", message: "You do not own this trip." });
+  const allowed = await canViewTrip(req.user, trip);
+  if (!allowed) {
+    return res.status(403).json({ error: "forbidden", message: "You are not authorized to view this trip." });
   }
   return res.json({ success: true, trip: safeTrip(trip) });
 });
@@ -133,7 +383,7 @@ router.post("/:navigationId/gps", async (req, res) => {
   if (!trip) {
     return res.status(404).json({ error: "not_found", message: "Navigation trip not found." });
   }
-  if (String(trip.driverId) !== driverId) {
+  if (!trip.isDemo && trip.driverId && String(trip.driverId) !== driverId) {
     return res.status(403).json({ error: "forbidden", message: "You do not own this trip." });
   }
 
@@ -255,6 +505,41 @@ router.post("/:navigationId/pickup/verify", authorize("logistics"), async (req, 
   try {
     if (mongoose.connection.readyState === 1) {
       await trip.save();
+
+      // Sync linked Shipment and Order/Contract
+      const shipQuery = trip.shipmentId
+        ? { _id: trip.shipmentId }
+        : trip.orderId
+        ? { orderId: trip.orderId }
+        : null;
+
+      if (shipQuery) {
+        await Shipment.findOneAndUpdate(shipQuery, {
+          pickedUp: true,
+          status: "in_transit",
+          pickedUpAt: new Date(),
+          pickupOtpVerified: true,
+          $push: {
+            trackingEvents: {
+              type: "picked_up",
+              status: "in_transit",
+              note: "Goods picked up by driver.",
+              actor: "logistics",
+            },
+          },
+        });
+      }
+
+      if (trip.orderId) {
+        await Order.findByIdAndUpdate(trip.orderId, {
+          status: "in_transit",
+          $push: { statusLog: { status: "in_transit", note: "Goods picked up by logistics driver." } },
+        });
+        await Contract.findByIdAndUpdate(trip.orderId, {
+          status: "in_progress",
+          $push: { statusLog: { status: "in_progress", note: "Goods picked up by logistics driver." } },
+        });
+      }
     } else {
       FALLBACK_TRIPS.set(navigationId, trip);
     }
@@ -399,6 +684,41 @@ router.post("/:navigationId/dropoff/verify", authorize("logistics"), async (req,
   try {
     if (mongoose.connection.readyState === 1) {
       await trip.save();
+
+      // Sync linked Shipment and Order/Contract
+      const shipQuery = trip.shipmentId
+        ? { _id: trip.shipmentId }
+        : trip.orderId
+        ? { orderId: trip.orderId }
+        : null;
+
+      if (shipQuery) {
+        await Shipment.findOneAndUpdate(shipQuery, {
+          delivered: true,
+          status: "delivered",
+          deliveredAt: new Date(),
+          deliveryOtpVerified: true,
+          $push: {
+            trackingEvents: {
+              type: "delivered",
+              status: "delivered",
+              note: "Goods delivered to recipient.",
+              actor: "logistics",
+            },
+          },
+        });
+      }
+
+      if (trip.orderId) {
+        await Order.findByIdAndUpdate(trip.orderId, {
+          status: "delivered",
+          $push: { statusLog: { status: "delivered", note: "Delivered to buyer." } },
+        });
+        await Contract.findByIdAndUpdate(trip.orderId, {
+          status: "delivered",
+          $push: { statusLog: { status: "delivered", note: "Delivered to buyer." } },
+        });
+      }
     } else {
       FALLBACK_TRIPS.set(navigationId, trip);
     }
@@ -444,6 +764,32 @@ router.post("/:navigationId/complete", authorize("logistics"), async (req, res) 
   try {
     if (mongoose.connection.readyState === 1) {
       await trip.save();
+
+      const shipQuery = trip.shipmentId
+        ? { _id: trip.shipmentId }
+        : trip.orderId
+        ? { orderId: trip.orderId }
+        : null;
+
+      if (shipQuery) {
+        await Shipment.findOneAndUpdate(shipQuery, {
+          delivered: true,
+          status: "delivered",
+          deliveredAt: new Date(),
+          deliveryOtpVerified: true,
+        });
+      }
+
+      if (trip.orderId) {
+        await Order.findByIdAndUpdate(trip.orderId, {
+          status: "completed",
+          $push: { statusLog: { status: "completed", note: "Trip completed and order closed." } },
+        });
+        await Contract.findByIdAndUpdate(trip.orderId, {
+          status: "completed",
+          $push: { statusLog: { status: "completed", note: "Trip completed and contract closed." } },
+        });
+      }
     } else {
       FALLBACK_TRIPS.set(navigationId, trip);
     }

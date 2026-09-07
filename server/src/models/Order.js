@@ -3,6 +3,9 @@ import mongoose from "mongoose";
 export const ORDER_STATUSES = [
   "pending",
   "confirmed",
+  "assigned",
+  "at_pickup",
+  "picked_up",
   "payment_pending",
   "payment_received_escrow",
   "ready_for_pickup",
@@ -12,6 +15,19 @@ export const ORDER_STATUSES = [
   "completed",
   "cancelled",
   "disputed",
+];
+
+export const DELIVERY_STATUSES = [
+  "CREATED",
+  "ASSIGNED",
+  "EN_ROUTE_TO_PICKUP",
+  "ARRIVED_PICKUP",
+  "PICKED_UP",
+  "IN_TRANSIT",
+  "ARRIVED_DELIVERY",
+  "DELIVERED",
+  "COMPLETED",
+  "CANCELLED",
 ];
 
 // Ledger of an order's lifecycle transitions (status + timestamp).
@@ -130,13 +146,29 @@ const otpSchema = new mongoose.Schema(
     generatedAt: {
       type: Date,
     },
+    expiresAt: {
+      type: Date,
+    },
     verifiedAt: {
       type: Date,
+    },
+    verifiedBy: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "User",
     },
     attempts: {
       type: Number,
       default: 0,
       min: 0,
+    },
+    maxAttempts: {
+      type: Number,
+      default: 5,
+    },
+    status: {
+      type: String,
+      enum: ["pending", "verified", "failed", "expired"],
+      default: "pending",
     },
   },
   { _id: false }
@@ -230,6 +262,12 @@ const orderSchema = new mongoose.Schema(
       enum: ORDER_STATUSES,
       default: "pending",
     },
+    deliveryStatus: {
+      type: String,
+      enum: DELIVERY_STATUSES,
+      default: "CREATED",
+      index: true,
+    },
     pickupOtp: {
       type: otpSchema,
       default: undefined,
@@ -243,6 +281,11 @@ const orderSchema = new mongoose.Schema(
       trim: true,
       default: "",
       maxlength: 500,
+    },
+    // Farm pickup coordinates in Leaflet [lat, lng] order.
+    pickupCoordinates: {
+      type: [Number],
+      default: [0, 0],
     },
     deliveryAddress: {
       type: String,
@@ -279,6 +322,11 @@ const orderSchema = new mongoose.Schema(
       type: disputeSchema,
       default: undefined,
     },
+    isDemo: {
+      type: Boolean,
+      default: false,
+      index: true,
+    },
   },
   { timestamps: true }
 );
@@ -305,4 +353,4 @@ orderSchema.methods.toJSON = function () {
   return obj;
 };
 
-export default mongoose.model("Order", orderSchema);
+export default mongoose.models.Order || mongoose.model("Order", orderSchema);

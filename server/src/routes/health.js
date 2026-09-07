@@ -1,5 +1,5 @@
 import { Router } from "express";
-import { getDBStatus } from "../config/db.js";
+import { getDBStatus, getDBLastError } from "../config/db.js";
 
 const router = Router();
 
@@ -9,6 +9,7 @@ router.get("/health", (req, res) => {
     status: "ok",
     message: "KishanRahat API is running",
     database: getDBStatus(),
+    dbError: getDBLastError(),
     timestamp: new Date().toISOString(),
   });
 });

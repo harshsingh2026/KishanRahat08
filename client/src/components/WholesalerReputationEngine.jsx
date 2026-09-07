@@ -1,5 +1,6 @@
 import { useState, useEffect, useCallback } from "react";
 import { getToken } from "../api/auth.js";
+import { useLanguage } from "../context/LanguageContext.jsx";
 
 function StarRating({ value, onChange, readOnly = false }) {
   const stars = [1, 2, 3, 4, 5];
@@ -14,7 +15,7 @@ function StarRating({ value, onChange, readOnly = false }) {
           onClick={() => !readOnly && onChange && onChange(star)}
           style={{ opacity: star <= value ? 1 : 0.25, cursor: readOnly ? "default" : "pointer" }}
         >
-          ?
+          ⭐
         </button>
       ))}
     </div>
@@ -22,6 +23,7 @@ function StarRating({ value, onChange, readOnly = false }) {
 }
 
 export default function WholesalerReputationEngine({ wholesalerId = "dev_user_1788281929711_230", orders = [] }) {
+  const { t } = useLanguage();
   const [reputation, setReputation] = useState(null);
   const [reviews, setReviews] = useState([]);
   const [loadingReputation, setLoadingReputation] = useState(false);
@@ -120,41 +122,41 @@ export default function WholesalerReputationEngine({ wholesalerId = "dev_user_17
   return (
     <div className="wre-box" id="wholesaler-reputation-engine">
       <div className="wre-header">
-        <span style={{ fontSize: 24 }}>??</span>
-        <h3>Public Wholesaler Reputation Engine</h3>
+        <span style={{ fontSize: 24 }}>⭐</span>
+        <h3>{t("wreTitle")}</h3>
       </div>
 
       {/* Wholesaler Score Card */}
-      {loadingReputation && <p style={{ fontSize: 13, color: "#64748b" }}>Loading wholesaler public reputation score...</p>}
+      {loadingReputation && <p style={{ fontSize: 13, color: "#64748b" }}>{t("loading") || "Loading..."}</p>}
 
       {reputation && (
         <div className="wre-score-card">
           <div>
             <div style={{ fontSize: 12, fontWeight: 700, color: "#6b21a8", textTransform: "uppercase" }}>
-              Public Wholesaler Score
+              {t("wreTrustScore")}
             </div>
             <div className="wre-big-score">
-              ? {reputation.averageOverall > 0 ? reputation.averageOverall.toFixed(1) : "N/A"}
+              ⭐ {reputation.averageOverall > 0 ? reputation.averageOverall.toFixed(1) : "N/A"}
               <span style={{ fontSize: 14, color: "#4c1d95", fontWeight: 600 }}>/ 5.0</span>
             </div>
             <div style={{ fontSize: 12, color: "#5b21b6", marginTop: 2 }}>
-              Based on <strong>{reputation.totalReviews}</strong> verified purchase ratings
+              {t("wreSubtitle")}
             </div>
           </div>
 
           <div className="wre-breakdown-grid">
             <div className="wre-breakdown-item">
-              <span style={{ color: "#64748b" }}>??? Fair Pricing:</span>
+              <span style={{ color: "#64748b" }}>💰 {t("featRetFairpriceTitle")}:</span>
               <br />
               <strong>{reputation.averageFairPricing > 0 ? `${reputation.averageFairPricing}/5` : "N/A"}</strong>
             </div>
             <div className="wre-breakdown-item">
-              <span style={{ color: "#64748b" }}>?? Order Accuracy:</span>
+              <span style={{ color: "#64748b" }}>📦 {t("wrePunctuality")}:</span>
               <br />
               <strong>{reputation.averageOrderAccuracy > 0 ? `${reputation.averageOrderAccuracy}/5` : "N/A"}</strong>
             </div>
             <div className="wre-breakdown-item">
-              <span style={{ color: "#64748b" }}>?? Fulfillment:</span>
+              <span style={{ color: "#64748b" }}>🤝 {t("wreFulfillmentRate")}:</span>
               <br />
               <strong>{reputation.averageFulfillment > 0 ? `${reputation.averageFulfillment}/5` : "N/A"}</strong>
             </div>

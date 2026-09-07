@@ -61,7 +61,7 @@ export function AuthProvider({ children }) {
             const data = await res.json();
             setUser(data.user);
             storeUser(data.user);
-          } else {
+          } else if (res.status === 401) {
             clearToken();
             setUser(null);
             storeUser(null);

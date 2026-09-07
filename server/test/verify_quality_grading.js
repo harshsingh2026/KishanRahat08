@@ -45,16 +45,16 @@ console.log("Successfully authenticated with server API.");
 
 // 2. Generate the simulated test image buffers using Python script
 const pyGen = spawnSync("py", ["-c", `
-import sys
-sys.path.append("server/test")
-from test_grading_sim import make_test_tomato, make_test_potato, make_test_onion, make_test_apple, make_test_damaged, make_test_blurry
+import sys, os
+sys.path.insert(0, ${JSON.stringify(import.meta.dirname)})
+from test_grading_sim import make_test_tomato, make_test_potato, make_test_onion, make_test_mango, make_test_damaged, make_test_blurry
 import base64
 
 samples = {
     "Good Tomato": (make_test_tomato(), "Tomato"),
     "Good Potato": (make_test_potato(), "Potato"),
     "Good Onion": (make_test_onion(), "Onion"),
-    "Good Apple": (make_test_apple(), "Apple"),
+    "Good Mango": (make_test_mango(), "Mango"),
     "Damaged Produce": (make_test_damaged(), "Tomato"),
     "Blurry Image": (make_test_blurry(), "Tomato")
 }

@@ -1,8 +1,21 @@
 import { Router } from "express";
+import mongoose from "mongoose";
 import User from "../models/User.js";
 import Produce from "../models/Produce.js";
+import Listing from "../models/Listing.js";
 import Contract from "../models/Contract.js";
 import { authenticate, authorize } from "../middleware/auth.js";
+import {
+  createDevProduce,
+  findDevProduceByFarmer,
+  findDevProduceById,
+  updateDevProduce,
+  deleteDevProduce,
+} from "../models/DevProduceStore.js";
+import {
+  findDevContractsBySeller,
+  findDevContractById,
+} from "../models/DevContractStore.js";
 
 const router = Router();
 
@@ -15,6 +28,8 @@ router.use(authenticate, authorize("farmer"));
 const EDITABLE_FIELDS = {
   name: "name",
   mobile: "mobile",
+  location: "location",
+  preferredLanguage: "preferredLanguage",
 };
 
 const EDITABLE_KEYS = Object.keys(EDITABLE_FIELDS);
@@ -22,11 +37,12 @@ const EDITABLE_KEYS = Object.keys(EDITABLE_FIELDS);
 // Basic Indian mobile validation: 10 digits, optional leading country code.
 function isValidMobile(value) {
   const cleaned = String(value).replace(/[^0-9]/g, "");
-  return cleaned.length === 10 || cleaned.length === 12;
+  return cleaned.length === 10 || (cleaned.length === 12 && cleaned.startsWith("91"));
 }
 
 function normalizeMobile(value) {
-  return String(value).replace(/[^0-9]/g, "");
+  const cleaned = String(value).replace(/[^0-9]/g, "");
+  return cleaned.length === 12 && cleaned.startsWith("91") ? cleaned.slice(2) : cleaned;
 }
 
 // GET /api/farmer
@@ -85,6 +101,17 @@ router.patch("/profile", async (req, res) => {
       });
     }
     req.user.name = name;
+  }
+
+  if (body.location !== undefined) {
+    req.user.location = String(body.location).trim().slice(0, 200);
+  }
+
+  if (body.preferredLanguage !== undefined) {
+    const lang = String(body.preferredLanguage).trim().toLowerCase();
+    if (["en", "hi", "or", "mr"].includes(lang)) {
+      req.user.preferredLanguage = lang;
+    }
   }
 
   if (body.mobile !== undefined) {
@@ -222,24 +249,78 @@ router.post("/produce", async (req, res) => {
       slotStatus: "booked",
     };
 
-    const produce = await Produce.create({
-      farmerId: req.user._id,
+    const userCoords = req.user.coordinates?.coordinates;
+    const coords =
+      Array.isArray(userCoords) && userCoords.length === 2 && (userCoords[0] !== 0 || userCoords[1] !== 0)
+        ? userCoords
+        : [85.8245, 20.2961];
+
+    const farmerId = req.user._id || req.user.id;
+    let produce = null;
+
+    if (mongoose.connection.readyState === 1) {
+      try {
+        produce = await Produce.create({
+          farmerId,
+          cropName: body.cropName.trim(),
+          variety: body.variety ? body.variety.trim() : "",
+          quantity: body.quantity,
+          unit: body.unit,
+          expectedPrice: body.expectedPrice,
+          qualityGrade: body.qualityGrade || "B",
+          harvestDate:
+            body.harvestDate && body.harvestDate !== ""
+              ? new Date(body.harvestDate)
+              : null,
+          location: body.location ? body.location.trim() : "",
+          images,
+          slotBooking,
+        });
+
+        // Auto-create/sync corresponding marketplace Listing
+        try {
+          await Listing.create({
+            sellerId: farmerId,
+            produceId: produce._id,
+            type: "crop",
+            cropName: produce.cropName,
+            variety: produce.variety || "",
+            quantity: produce.quantity,
+            unit: produce.unit,
+            price: produce.expectedPrice,
+            qualityGrade: produce.qualityGrade || "B",
+            location: { type: "Point", coordinates: coords },
+            locationLabel: produce.location || req.user.location || "",
+            images,
+            status: produce.status || "available",
+          });
+        } catch (listingErr) {
+          console.warn("Could not sync marketplace listing for produce in MongoDB:", listingErr.message);
+        }
+      } catch (dbErr) {
+        console.warn("MongoDB produce create error, falling back to DevProduceStore:", dbErr.message);
+      }
+    }
+
+    // Always sync to DevProduceStore
+    const devItem = createDevProduce({
+      _id: produce?._id,
+      farmerId,
       cropName: body.cropName.trim(),
       variety: body.variety ? body.variety.trim() : "",
       quantity: body.quantity,
       unit: body.unit,
       expectedPrice: body.expectedPrice,
       qualityGrade: body.qualityGrade || "B",
-      harvestDate:
-        body.harvestDate && body.harvestDate !== undefined && body.harvestDate !== null && body.harvestDate !== ""
-          ? new Date(body.harvestDate)
-          : null,
-      location: body.location ? body.location.trim() : "",
+      harvestDate: body.harvestDate,
+      location: body.location ? body.location.trim() : req.user.location || "",
+      coordinates: coords,
       images,
       slotBooking,
+      status: "available",
     });
 
-    return res.status(201).json({ success: true, produce });
+    return res.status(201).json({ success: true, produce: produce || devItem });
   } catch (err) {
     console.error("Create produce error:", err.message);
     return res.status(500).json({
@@ -253,7 +334,21 @@ router.post("/produce", async (req, res) => {
 // Returns all produce listings for the logged-in farmer.
 router.get("/produce", async (req, res) => {
   try {
-    const produce = await Produce.find({ farmerId: req.user._id }).sort({ createdAt: -1 });
+    const farmerId = req.user._id || req.user.id;
+    let produce = [];
+
+    if (mongoose.connection.readyState === 1) {
+      try {
+        produce = await Produce.find({ farmerId }).sort({ createdAt: -1 });
+      } catch (dbErr) {
+        console.warn("MongoDB produce fetch error, using dev store:", dbErr.message);
+      }
+    }
+
+    if (!produce || produce.length === 0) {
+      produce = findDevProduceByFarmer(farmerId);
+    }
+
     return res.json({ success: true, count: produce.length, produce });
   } catch (err) {
     console.error("List produce error:", err.message);
@@ -268,13 +363,32 @@ router.get("/produce", async (req, res) => {
 // Deletes a produce listing owned by the logged-in farmer.
 router.delete("/produce/:id", async (req, res) => {
   try {
-    const item = await Produce.findOneAndDelete({
-      _id: req.params.id,
-      farmerId: req.user._id,
-    });
+    const farmerId = req.user._id || req.user.id;
+    let item = null;
+
+    if (mongoose.connection.readyState === 1) {
+      try {
+        item = await Produce.findOneAndDelete({
+          _id: req.params.id,
+          farmerId,
+        });
+        if (item) {
+          try {
+            await Listing.findOneAndDelete({ produceId: item._id });
+          } catch (_) {}
+        }
+      } catch (dbErr) {
+        console.warn("MongoDB produce delete error, using dev store:", dbErr.message);
+      }
+    }
+
+    const devDeleted = deleteDevProduce(req.params.id, farmerId);
+    item = item || devDeleted;
+
     if (!item) {
       return res.status(404).json({ error: "not_found", message: "Produce listing not found or not owned by you." });
     }
+
     return res.json({ success: true, message: "Produce listing deleted successfully.", produce: item });
   } catch (err) {
     console.error("Delete produce error:", err.message);
@@ -286,32 +400,60 @@ router.delete("/produce/:id", async (req, res) => {
 // Updates a produce listing owned by the logged-in farmer.
 router.patch("/produce/:id", async (req, res) => {
   try {
+    const farmerId = req.user._id || req.user.id;
     const { expectedPrice, quantity, status, variety, location } = req.body || {};
     const updates = {};
+    const listingUpdates = {};
+
     if (expectedPrice !== undefined && typeof expectedPrice === "number" && expectedPrice >= 0) {
       updates.expectedPrice = expectedPrice;
+      listingUpdates.price = expectedPrice;
     }
-    if (quantity !== undefined && typeof quantity === "number" && quantity > 0) {
+    if (quantity !== undefined && typeof quantity === "number" && quantity >= 0) {
       updates.quantity = quantity;
+      listingUpdates.quantity = quantity;
     }
     if (status && ["available", "reserved", "sold", "expired"].includes(status)) {
       updates.status = status;
+      listingUpdates.status = status;
     }
     if (variety !== undefined && typeof variety === "string") {
       updates.variety = variety.trim();
+      listingUpdates.variety = variety.trim();
     }
     if (location !== undefined && typeof location === "string") {
       updates.location = location.trim();
+      listingUpdates.locationLabel = location.trim();
     }
 
-    const item = await Produce.findOneAndUpdate(
-      { _id: req.params.id, farmerId: req.user._id },
-      { $set: updates },
-      { new: true, runValidators: true }
-    );
+    let item = null;
+    if (mongoose.connection.readyState === 1) {
+      try {
+        item = await Produce.findOneAndUpdate(
+          { _id: req.params.id, farmerId },
+          { $set: updates },
+          { new: true, runValidators: true }
+        );
+        if (item && Object.keys(listingUpdates).length > 0) {
+          try {
+            await Listing.findOneAndUpdate(
+              { produceId: item._id },
+              { $set: listingUpdates }
+            );
+          } catch (_) {}
+        }
+      } catch (dbErr) {
+        console.warn("MongoDB produce update error, using dev store:", dbErr.message);
+      }
+    }
+
+    const devUpdated = updateDevProduce(req.params.id, farmerId, updates);
+    item = item || devUpdated;
+
     if (!item) {
       return res.status(404).json({ error: "not_found", message: "Produce listing not found or not owned by you." });
     }
+
     return res.json({ success: true, message: "Produce listing updated.", produce: item });
   } catch (err) {
     console.error("Update produce error:", err.message);
@@ -324,8 +466,17 @@ router.patch("/produce/:id", async (req, res) => {
 // GET /api/farmer/contracts
 // Returns all forward contracts where the authenticated farmer is the seller.
 router.get("/contracts", async (req, res) => {
+  const sellerId = req.user._id;
+  if (mongoose.connection.readyState !== 1) {
+    let devContracts = findDevContractsBySeller(sellerId);
+    if (req.query.status) {
+      devContracts = devContracts.filter((c) => c.status === req.query.status);
+    }
+    return res.json({ success: true, count: devContracts.length, contracts: devContracts });
+  }
+
   try {
-    const filter = { sellerId: req.user._id };
+    const filter = { sellerId };
     if (req.query.status) filter.status = req.query.status;
     const contracts = await Contract.find(filter)
       .sort({ createdAt: -1 })
@@ -333,26 +484,44 @@ router.get("/contracts", async (req, res) => {
     return res.json({ success: true, count: contracts.length, contracts });
   } catch (err) {
     console.error("List farmer contracts error:", err.message);
-    return res.status(500).json({
-      error: "server_error",
-      message: "Could not fetch contracts. Please try again later.",
-    });
+    let devContracts = findDevContractsBySeller(sellerId);
+    if (req.query.status) {
+      devContracts = devContracts.filter((c) => c.status === req.query.status);
+    }
+    return res.json({ success: true, count: devContracts.length, contracts: devContracts });
   }
 });
 
 // GET /api/farmer/contracts/:id
 // Fetch a single contract where the farmer is the seller.
 router.get("/contracts/:id", async (req, res) => {
+  const sellerId = req.user._id;
+  if (mongoose.connection.readyState !== 1) {
+    const contract = findDevContractById(req.params.id);
+    if (!contract || String(contract.sellerId) !== String(sellerId)) {
+      return res.status(404).json({ error: "not_found", message: "Contract not found." });
+    }
+    return res.json({ success: true, contract });
+  }
+
   try {
     const contract = await Contract.findOne({
       _id: req.params.id,
-      sellerId: req.user._id,
+      sellerId,
     }).populate("buyerId", "name mobile location wholesalerProfile");
     if (!contract) {
+      const devContract = findDevContractById(req.params.id);
+      if (devContract && String(devContract.sellerId) === String(sellerId)) {
+        return res.json({ success: true, contract: devContract });
+      }
       return res.status(404).json({ error: "not_found", message: "Contract not found." });
     }
     return res.json({ success: true, contract });
   } catch (err) {
+    const devContract = findDevContractById(req.params.id);
+    if (devContract && String(devContract.sellerId) === String(sellerId)) {
+      return res.json({ success: true, contract: devContract });
+    }
     return res.status(500).json({
       error: "server_error",
       message: "Could not fetch contract. Please try again later.",
@@ -382,6 +551,27 @@ router.patch("/contracts/:id/status", async (req, res) => {
       error: "validation",
       message: `Status must be one of: ${validStatuses.join(", ")}`,
     });
+  }
+
+  if (mongoose.connection.readyState !== 1) {
+    const contract = findDevContractById(req.params.id);
+    if (!contract || String(contract.sellerId) !== String(req.user._id)) {
+      return res.status(404).json({ error: "not_found", message: "Contract not found." });
+    }
+    const allowedFrom = FARMER_ALLOWED_TRANSITIONS[newStatus];
+    if (!allowedFrom || !allowedFrom.includes(contract.status)) {
+      return res.status(400).json({
+        error: "invalid_transition",
+        message: `Cannot change status from "${contract.status}" to "${newStatus}".`,
+      });
+    }
+    contract.status = newStatus;
+    contract.statusLog.push({ status: newStatus, note: body.note || "" });
+    if (newStatus === "cancelled") {
+      contract.cancelledBy = "seller";
+      contract.cancellationReason = body.note || "";
+    }
+    return res.json({ success: true, contract });
   }
 
   try {

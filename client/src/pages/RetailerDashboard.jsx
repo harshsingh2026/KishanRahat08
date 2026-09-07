@@ -5,29 +5,72 @@ import LogisticsFareCalculator from "../components/LogisticsFareCalculator.jsx";
 import WholesalerReputationEngine from "../components/WholesalerReputationEngine.jsx";
 import FairPriceAuditor from "../components/FairPriceAuditor.jsx";
 import { useEffect, useState, useCallback, useRef } from "react";
-import { Navigate, Link, useNavigate } from "react-router-dom";
+import { Navigate, Link, useNavigate, useSearchParams } from "react-router-dom";
 import { useLanguage } from "../context/LanguageContext.jsx";
 import { useAuth } from "../context/AuthContext.jsx";
 import { getToken } from "../api/auth.js";
+import RazorpayPaymentModal from "../components/RazorpayPaymentModal.jsx";
 
 const MODES = {
   CONSUMER: {
-    key: "CONSUMER", label: "Consumer", emoji: "??",
-    title: "Consumer Mode", desc: "Fresh produce \u2014 1\u201310 kg per item",
+    key: "CONSUMER", label: "Consumer", emoji: "🛒",
+    title: "Consumer Mode", desc: "Fresh produce — 1–10 kg per item",
     minQty: 1, maxQty: 10, defaultQty: 1, defaultTarget: 100, color: "#16a34a",
     bannerClass: "dm-consumer", btnClass: "dm-consumer-btn",
     activeClass: "dm-active-consumer", cardClass: "",
     priceClass: "dm-price", inputClass: "dm-qty-input",
   },
   KIRANA: {
-    key: "KIRANA", label: "Kirana", emoji: "??",
-    title: "Kirana / Bulk Mode", desc: "Sub-wholesale \u2014 10\u2013100 kg per item \u2014 Bulk pricing",
+    key: "KIRANA", label: "Kirana", emoji: "🏪",
+    title: "Kirana / Bulk Mode", desc: "Sub-wholesale — 10–100 kg per item — Bulk pricing",
     minQty: 10, maxQty: 100, defaultQty: 10, defaultTarget: 500, color: "#d97706",
     bannerClass: "dm-kirana", btnClass: "dm-kirana-btn",
     activeClass: "dm-active-kirana", cardClass: "dm-kirana-card",
     priceClass: "dm-price dm-kirana-price", inputClass: "dm-qty-input dm-kirana-input",
   },
 };
+
+/* ──── Feature card definitions ──── */
+const RETAILER_FEATURE_DEFS = [
+  {
+    id: "sourcing",
+    titleKey: "featRetSourcingTitle",
+    descKey: "featRetSourcingDesc",
+    tagKey: "featRetSourcingTag",
+    icon: "\u26A1",
+  },
+  {
+    id: "groupbuy",
+    titleKey: "featRetGroupbuyTitle",
+    descKey: "featRetGroupbuyDesc",
+    tagKey: "featRetGroupbuyTag",
+    icon: "\uD83D\uDC69\u200D\uD83E\uDD1D\u200D\uD83D\uDC68",
+  },
+  {
+    id: "fairprice",
+    titleKey: "featRetFairpriceTitle",
+    descKey: "featRetFairpriceDesc",
+    tagKey: "featRetFairpriceTag",
+    icon: "\uD83D\uDCCA",
+  },
+  {
+    id: "reputation",
+    titleKey: "featRetReputationTitle",
+    descKey: "featRetReputationDesc",
+    tagKey: "featRetReputationTag",
+    icon: "\u2B50",
+  },
+  {
+    id: "payments",
+    titleKey: "featRetPaymentsTitle",
+    titleFallback: "Orders & Payments",
+    descKey: "featRetPaymentsDesc",
+    descFallback: "Direct sourcing marketplace orders and instant Razorpay checkout.",
+    tagKey: "featRetPaymentsTag",
+    tagFallback: "Instant Settlement",
+    icon: "💳",
+  },
+];
 
 async function apiRequest(path, { method = "GET", body } = {}) {
   const headers = { "Content-Type": "application/json" };
@@ -308,8 +351,12 @@ export default function RetailerDashboard() {
   const { t } = useLanguage();
   const { user, logout } = useAuth();
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
   const [verifying, setVerifying] = useState(Boolean(getToken()));
-  const [mode, setMode] = useState("CONSUMER");
+  const modeParam = searchParams.get("mode")?.toUpperCase();
+  const defaultUserMode = (user?.role === "consumer" || user?.consumerMode) ? "CONSUMER" : (modeParam === "CONSUMER" ? "CONSUMER" : "KIRANA");
+  const initialMode = modeParam === "KIRANA" ? "KIRANA" : (modeParam === "CONSUMER" ? "CONSUMER" : defaultUserMode);
+  const [mode, setMode] = useState(initialMode);
   const [search, setSearch] = useState("");
   const [listings, setListings] = useState([]);
   const [listingsLoading, setListingsLoading] = useState(false);
@@ -321,6 +368,8 @@ export default function RetailerDashboard() {
   const [checkoutError, setCheckoutError] = useState("");
   const [orders, setOrders] = useState([]);
   const [ordersLoading, setOrdersLoading] = useState(false);
+  const [paymentModalOpen, setPaymentModalOpen] = useState(false);
+  const [activePaymentDetails, setActivePaymentDetails] = useState(null);
 
   // Group Buying State
   const [groupOrders, setGroupOrders] = useState([]);
@@ -332,13 +381,30 @@ export default function RetailerDashboard() {
 
   const [formCrop, setFormCrop] = useState("Onion");
   const [formVariety, setFormVariety] = useState("Nasik Red");
-  const [formTargetQty, setFormTargetQty] = useState(100);
+  const [formTargetQty, setFormTargetQty] = useState(initialMode === "CONSUMER" ? 100 : 500);
   const [formNormPrice, setFormNormPrice] = useState(30);
   const [formGrpPrice, setFormGrpPrice] = useState(24);
   const [formPickup, setFormPickup] = useState("");
-  const [formInitQty, setFormInitQty] = useState(5);
+  const [formInitQty, setFormInitQty] = useState(initialMode === "CONSUMER" ? 5 : 20);
+
+  /* ─── Card-based navigation state ─── */
+  const [selectedFeature, setSelectedFeature] = useState(null);
+  const activeSectionRef = useRef(null);
 
   const searchTimerRef = useRef(null);
+
+  function handleCardClick(featureId) {
+    if (selectedFeature === featureId) {
+      setSelectedFeature(null);
+    } else {
+      setSelectedFeature(featureId);
+      setTimeout(() => {
+        if (activeSectionRef.current) {
+          activeSectionRef.current.scrollIntoView({ behavior: "smooth", block: "start" });
+        }
+      }, 50);
+    }
+  }
 
   useEffect(() => {
     if (!getToken()) { setVerifying(false); return; }
@@ -347,7 +413,7 @@ export default function RetailerDashboard() {
       try {
         const res = await fetch("/api/auth/me", { headers: { Authorization: `Bearer ${getToken()}` } });
         if (cancelled) return;
-        if (!res.ok) { logout(); navigate("/retailer/login", { replace: true }); return; }
+        if (res.status === 401) { logout(); navigate("/login?module=retailer", { replace: true }); return; }
         setVerifying(false);
       } catch { if (!cancelled) setVerifying(false); }
     })();
@@ -462,20 +528,40 @@ export default function RetailerDashboard() {
     });
     setCheckoutLoading(false);
     if (res.ok) {
-      setCheckoutMsg(t("rdCheckoutPlaced", { orderNumber: res.data.order?.orderNumber || res.data.order?.id || "" }));
-      setCart([]); loadOrders();
+      const createdOrder = res.data.order;
+      setCheckoutMsg(t("rdCheckoutPlaced", { orderNumber: createdOrder?.orderNumber || createdOrder?.id || "" }));
+      setCart([]);
+      loadOrders();
+      if (createdOrder && Number(createdOrder.totalAmount) > 0) {
+        setActivePaymentDetails({
+          title: `Marketplace Order Checkout (${createdOrder.orderNumber || "Order"})`,
+          description: `${mode} Order · ${createdOrder.items?.length || 1} item(s)`,
+          orderId: createdOrder.id || createdOrder._id,
+          paymentType: "MARKETPLACE_ORDER",
+          amount: createdOrder.totalAmount,
+          user: { name: user?.name, email: user?.email, phone: user?.phone },
+        });
+        setPaymentModalOpen(true);
+      }
     } else {
       setCheckoutError(res.data.message || t("rdOrderFailedRetry"));
     }
   }
 
-  const hasRetailerRole = user?.role === "retailer" || (Array.isArray(user?.roles) && user.roles.includes("retailer"));
-  if (user && !hasRetailerRole) return <Navigate to="/retailer/login" replace />;
+  const handlePaymentSuccess = () => {
+    setPaymentModalOpen(false);
+    loadOrders();
+    setCheckoutMsg("Payment successfully verified and recorded!");
+  };
+
+  const isConsumer = user?.role === "consumer" || user?.consumerMode;
+  const hasRetailerRole = user?.role === "retailer" || user?.role === "consumer" || (Array.isArray(user?.roles) && (user.roles.includes("retailer") || user.roles.includes("consumer")));
+  if (user && !hasRetailerRole) return <Navigate to="/login?module=retailer" replace />;
   if (verifying || !user) {
     return <section className="auth-page page-section"><div className="auth-card">{t("submitting")}</div></section>;
   }
 
-  function handleLogout() { logout(); navigate("/retailer/login", { replace: true }); }
+  function handleLogout() { logout(); navigate(isConsumer ? "/login?module=consumer" : "/login?module=retailer", { replace: true }); }
 
   const cfg = MODES[mode];
   function getOrderMode(order) {
@@ -484,226 +570,445 @@ export default function RetailerDashboard() {
     return null;
   }
 
+  const features = RETAILER_FEATURE_DEFS.map((f) => ({
+    ...f,
+    title: (t(f.titleKey) && t(f.titleKey) !== f.titleKey) ? t(f.titleKey) : (f.titleFallback || f.titleKey),
+    desc: (t(f.descKey) && t(f.descKey) !== f.descKey) ? t(f.descKey) : (f.descFallback || f.descKey),
+    tag: (t(f.tagKey) && t(f.tagKey) !== f.tagKey) ? t(f.tagKey) : (f.tagFallback || f.tagKey),
+  }));
+  const activeFeatureObj = features.find((f) => f.id === selectedFeature);
+
   return (
     <section className="page-section">
       <div className="dashboard-header">
-        <span className="entry-icon" aria-hidden="true">{"\uD83D\uDED2"}</span>
-        <h1>{t("retailerDashboardTitle")}</h1>
-        <p className="entry-desc">{t("loggedInAs")}: <strong>{user.name}</strong> ({t("roleRetailer")})</p>
+        <span className="entry-icon" aria-hidden="true">{isConsumer ? "🛒" : "🛒"}</span>
+        <h1>{isConsumer ? (t("consumerDashboardTitle") || "Consumer Dashboard") : t("retailerDashboardTitle")}</h1>
+        <p className="entry-desc">{t("loggedInAs")}: <strong>{user.name}</strong> ({isConsumer ? (t("roleConsumer") || "Consumer") : t("roleRetailer")})</p>
       </div>
 
       <div className="dashboard-welcome">
-        <span className="dashboard-welcome-title">{t("retailerWelcome", { name: user.name })}</span>
+        <span className="dashboard-welcome-title">{isConsumer ? `Welcome, ${user.name}!` : t("retailerWelcome", { name: user.name })}</span>
         <span className="dashboard-welcome-date"><strong>{t("buyerLocationLabel")}:</strong> {user.location || "\u2014"}</span>
       </div>
 
-      {/* Dual-Mode Toggle */}
-      <section className="dash-section">
-        <div className="dash-section-head">
-          <span className="dash-section-icon" aria-hidden="true">{"\u26A1"}</span>
-          <h2>{t("rdSourcingMode")}</h2>
-        </div>
-        <p className="dash-note" style={{ marginBottom: 14 }}>
-          {t("rdSourcingModeDesc")}
-        </p>
-        <div className="dm-toggle" role="group" aria-label={t("rdSourcingModeAria")}>
-          <button id="mode-consumer" type="button"
-            className={`dm-toggle-btn ${mode === "CONSUMER" ? "dm-active-consumer" : ""}`}
-            onClick={() => handleModeChange("CONSUMER")}
-            aria-pressed={mode === "CONSUMER"}>
-            {"\uD83D\uDED2"} {t("rdConsumerMode")}
-          </button>
-          <button id="mode-kirana" type="button"
-            className={`dm-toggle-btn ${mode === "KIRANA" ? "dm-active-kirana" : ""}`}
-            onClick={() => handleModeChange("KIRANA")}
-            aria-pressed={mode === "KIRANA"}>
-            {"\uD83C\uDFEA"} {t("rdKiranaMode")}
-          </button>
-        </div>
-        <div className={`dm-mode-banner ${cfg.bannerClass}`} style={{ marginTop: 12 }}>
-          <span style={{ fontSize: 20 }}>{cfg.emoji}</span>
-          <div>
-            <strong>{mode === "CONSUMER" ? t("rdModeConsumerTitle") : t("rdModeKiranaTitle")}</strong>
-            <span style={{ marginLeft: 8, fontWeight: 400 }}>{mode === "CONSUMER" ? t("rdModeConsumerDesc") : t("rdModeKiranaDesc")}</span>
-          </div>
-        </div>
-      </section>
-
-      {/* -----------------------------------------------------------------------
-          COMMUNITY GROUP BUYING FEATURE
-         ----------------------------------------------------------------------- */}
-      <section className="dash-section">
-        <div className="dash-section-head" style={{ justifyContent: "space-between" }}>
-          <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-            <span className="dash-section-icon" aria-hidden="true">{"\uD83D\uDC69\u200D\uD83E\uDD1D\u200D\uD83D\uDC68"}</span>
-            <h2>{t("rdCommunityGroupBuying", { mode })}</h2>
-          </div>
-          <button
-            id="btn-toggle-create-group"
-            type="button"
-            className={`btn ${showCreateGroup ? "btn-outline" : "btn-primary"}`}
-            style={{ fontSize: 13, padding: "6px 14px" }}
-            onClick={() => { setShowCreateGroup(!showCreateGroup); setCreateErr(""); setCreateMsg(""); }}
-          >
-            {showCreateGroup ? t("cancel") : `\u2728 ${t("rdStartNewGroupOrder")}`}
-          </button>
-        </div>
-
-        <p className="dash-note" style={{ marginBottom: 14 }}>
-          {t("rdGroupBuyingDesc")}
-        </p>
-
-        {createMsg && <div className="form-ok" style={{ marginBottom: 12 }}>{createMsg}</div>}
-        {createErr && <div className="form-error" style={{ marginBottom: 12 }}>{createErr}</div>}
-
-        {/* Create Group Form */}
-        {showCreateGroup && (
-          <form onSubmit={handleCreateGroupSubmit} className="gb-create-box">
-            <h3 style={{ fontSize: 16, fontWeight: 700, marginBottom: 12, color: cfg.color }}>
-              {"\uD83C\uDFE0"} {t("rdHostGroupOrder", { mode })}
-            </h3>
-            <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))", gap: 10, marginBottom: 12 }}>
-              <label className="field">
-                <span className="field-label">{t("rdCropName")}</span>
-                <input type="text" className="field-input" value={formCrop} onChange={(e) => setFormCrop(e.target.value)} required />
-              </label>
-              <label className="field">
-                <span className="field-label">{t("rdVarietyOptional")}</span>
-                <input type="text" className="field-input" value={formVariety} onChange={(e) => setFormVariety(e.target.value)} placeholder="e.g. Red Hybrid" />
-              </label>
-              <label className="field">
-                <span className="field-label">{t("rdTargetPoolQty")}</span>
-                <input type="number" className="field-input" min="10" value={formTargetQty} onChange={(e) => setFormTargetQty(e.target.value)} required />
-              </label>
-              <label className="field">
-                <span className="field-label">{t("rdNormalPrice")}</span>
-                <input type="number" className="field-input" min="1" value={formNormPrice} onChange={(e) => setFormNormPrice(e.target.value)} required />
-              </label>
-              <label className="field">
-                <span className="field-label">{t("rdGroupDiscountPrice")}</span>
-                <input type="number" className="field-input" min="1" value={formGrpPrice} onChange={(e) => setFormGrpPrice(e.target.value)} required />
-              </label>
-              <label className="field">
-                <span className="field-label">{t("rdYourInitialQty", { min: cfg.minQty, max: cfg.maxQty })}</span>
-                <input type="number" className="field-input" min={cfg.minQty} max={cfg.maxQty} value={formInitQty} onChange={(e) => setFormInitQty(e.target.value)} required />
-              </label>
-              <label className="field" style={{ gridColumn: "1 / -1" }}>
-                <span className="field-label">{t("rdCommunityPickup")}</span>
-                <input type="text" className="field-input" value={formPickup} onChange={(e) => setFormPickup(e.target.value)} placeholder="e.g. Sector 12 Market Hub Gate 3" />
-              </label>
+      {/* ═══════════════════════════════════════════════════
+          VIEW 1: Main Page — Feature Cards Grid
+         ═══════════════════════════════════════════════════ */}
+      {!selectedFeature ? (
+        <section className="dash-section logistics-features-section" id="retailer-features-hub">
+          <div className="dash-section-head">
+            <span className="dash-section-icon" aria-hidden="true">
+              {"\uD83D\uDEE0\uFE0F"}
+            </span>
+            <div>
+              <h2>{t("retailerHubTitle")}</h2>
+              <p className="dash-row-sub" style={{ marginTop: "2px" }}>
+                {t("retailerHubSubtitle")}
+              </p>
             </div>
-            <button id="btn-submit-create-group" type="submit" className={`btn ${cfg.btnClass}`} style={{ width: "100%", padding: "10px" }} disabled={createLoading}>
-              {createLoading ? t("rdCreatingGroup") : `\uD83C\uDFE0 ${t("rdCreateHostGroupOrder")}`}
-            </button>
-          </form>
-        )}
+          </div>
 
-        {/* Group Orders Cards Grid */}
-        {groupsLoading && <p style={{ color: "#64748b", fontSize: 13 }}>{t("rdLoadingGroupOrders")}</p>}
-
-        {!groupsLoading && groupOrders.length === 0 && (
-          <p className="dash-empty">{t("rdNoGroupOrders", { mode })}</p>
-        )}
-
-        <div className="gb-grid">
-          {groupOrders.map((group) => (
-            <GroupOrderCard
-              key={group.id || group._id}
-              group={group}
-              mode={mode}
-              currentUser={user}
-              onJoinSuccess={() => loadGroupOrders(mode)}
-              t={t}
-            />
-          ))}
-        </div>
-      </section>
-
-      {/* Fair-Price Auditor */}
-      <FairPriceAuditor />
-
-      {/* Product Listings */}
-      <section className="dash-section">
-        <div className="dash-section-head">
-          <span className="dash-section-icon" aria-hidden="true">{"\uD83C\uDF31"}</span>
-          <h2>{t("rdDirectFarmerProduce")}</h2>
-        </div>
-        <input id="produce-search" type="text" className="field-input dash-search"
-          placeholder={t("rdSearchByCrop")} value={search}
-          onChange={(e) => setSearch(e.target.value)} style={{ marginBottom: 8 }} />
-        {listingsLoading && <p style={{ color: "#64748b", fontSize: 13, textAlign: "center", padding: "16px 0" }}>{t("rdLoadingListings")}</p>}
-        {listingsError && <div className="form-error">{listingsError}</div>}
-        {!listingsLoading && listings.length === 0 && !listingsError && (
-          <p className="dash-empty">{t("rdNoProduceFound")}</p>
-        )}
-        <div className="dm-product-grid">
-          {listings.map((listing) => (
-            <ProductCard key={listing.id || listing._id} listing={listing} mode={mode} onAddToCart={handleAddToCart} t={t} />
-          ))}
-        </div>
-      </section>
-
-      {/* Cart & Checkout */}
-      <section className="dash-section">
-        <div className="dash-section-head">
-          <span className="dash-section-icon" aria-hidden="true">{"\uD83D\uDED2"}</span>
-          <h2>
-            {t("rdYourIndividualCart")}
-            {cart.length > 0 && (
-              <span style={{ marginLeft: 10, background: cfg.color, color: "#fff", borderRadius: "50%", padding: "2px 8px", fontSize: 13, fontWeight: 800 }}>
-                {cart.length}
-              </span>
-            )}
-          </h2>
-        </div>
-        <CartSection cart={cart} mode={mode} onRemove={handleRemoveFromCart} onCheckout={handleCheckout}
-          loading={checkoutLoading} checkoutMsg={checkoutMsg} checkoutError={checkoutError} t={t} />
-      </section>
-
-      {/* Wholesaler Reputation Engine */}
-      <WholesalerReputationEngine orders={orders} />
-
-      {/* Wholesaler Reputation Engine */}
-      <WholesalerReputationEngine orders={orders} />
-
-      {/* Order History */}
-      <section className="dash-section">
-        <div className="dash-section-head">
-          <span className="dash-section-icon" aria-hidden="true">{"\uD83D\uDCE6"}</span>
-          <h2>{t("rdMyDirectOrders")}</h2>
-        </div>
-        {ordersLoading && <p style={{ color: "#64748b", fontSize: 13 }}>{t("rdLoadingOrders")}</p>}
-        {!ordersLoading && orders.length === 0 && (
-          <p className="dash-empty">{t("rdNoOrdersYet")}</p>
-        )}
-        <div style={{ display: "grid", gap: 8 }}>
-          {orders.map((order, idx) => {
-            const orderMode = getOrderMode(order);
-            const orderItems = order.items || [];
-            return (
-              <div key={order.id || order.orderNumber || idx} className="dm-order-item"
-                id={`order-${order.id || order.orderNumber || idx}`}>
-                <div>
-                  <strong>{order.orderNumber || order.id}</strong><br />
-                  <span style={{ color: "#64748b", fontSize: 12 }}>
-                    {orderItems.length > 0 ? orderItems.map((i) => `${i.cropName} ${i.quantity} ${t("unitKg")}`).join(", ") : "\u2014"}
-                  </span>
+          <div className="logistics-features-grid">
+            {features.map((feat) => (
+              <div
+                key={feat.id}
+                id={`card-feature-${feat.id}`}
+                role="button"
+                tabIndex={0}
+                className="logistics-feature-card"
+                onClick={() => handleCardClick(feat.id)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter" || e.key === " ") {
+                    e.preventDefault();
+                    handleCardClick(feat.id);
+                  }
+                }}
+              >
+                <div className="logistics-card-top">
+                  <div className="logistics-card-icon-wrap" aria-hidden="true">
+                    {feat.icon}
+                  </div>
+                  <span className="logistics-card-tag">{feat.tag}</span>
                 </div>
-                <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
-                  {orderMode && <span className={`dm-order-badge ${orderMode}`}>{orderMode}</span>}
-                  <span className={`dash-badge dash-badge-${order.status || "pending"}`}>{order.status || "pending"}</span>
-                  <span style={{ fontWeight: 700, fontSize: 13, color: cfg.color }}>{formatINR(order.totalAmount)}</span>
+
+                <h3 className="logistics-card-title">{feat.title}</h3>
+                <p className="logistics-card-desc">{feat.desc}</p>
+
+                <div className="logistics-card-action">
+                  <span>{t("openFeature")}</span>
                 </div>
               </div>
-            );
-          })}
+            ))}
+          </div>
+        </section>
+      ) : (
+        /* ═══════════════════════════════════════════════════
+           VIEW 2: Selected Feature — Dedicated Page/Section
+           ═══════════════════════════════════════════════════ */
+        <div ref={activeSectionRef} id="retailer-active-view" className="logistics-detail-container" style={{ marginTop: "24px" }}>
+          <div className="logistics-detail-header">
+            <div className="logistics-detail-title-wrap">
+              <span style={{ fontSize: "1.8rem" }} aria-hidden="true">
+                {activeFeatureObj?.icon}
+              </span>
+              <div>
+                <h2>{activeFeatureObj?.title}</h2>
+                <span className="dash-row-sub">{activeFeatureObj?.desc}</span>
+              </div>
+            </div>
+            <button
+              type="button"
+              id="btn-back-to-retailer-hub"
+              className="btn btn-outline logistics-back-btn"
+              onClick={() => setSelectedFeature(null)}
+            >
+              {t("backToRetailerHub")}
+            </button>
+          </div>
+
+          <div className="logistics-detail-content">
+            {/* ──── Dual-Mode Sourcing ──── */}
+            {selectedFeature === "sourcing" && (
+              <>
+                {/* Dual-Mode Toggle */}
+                <section className="dash-section">
+                  <div className="dash-section-head">
+                    <span className="dash-section-icon" aria-hidden="true">{"\u26A1"}</span>
+                    <h2>{t("rdSourcingMode")}</h2>
+                  </div>
+                  <p className="dash-note" style={{ marginBottom: 14 }}>
+                    {t("rdSourcingModeDesc")}
+                  </p>
+                  <div className="dm-toggle" role="group" aria-label={t("rdSourcingModeAria")}>
+                    <button id="mode-consumer" type="button"
+                      className={`dm-toggle-btn ${mode === "CONSUMER" ? "dm-active-consumer" : ""}`}
+                      onClick={() => handleModeChange("CONSUMER")}
+                      aria-pressed={mode === "CONSUMER"}>
+                      {"\uD83D\uDED2"} {t("rdConsumerMode")}
+                    </button>
+                    <button id="mode-kirana" type="button"
+                      className={`dm-toggle-btn ${mode === "KIRANA" ? "dm-active-kirana" : ""}`}
+                      onClick={() => handleModeChange("KIRANA")}
+                      aria-pressed={mode === "KIRANA"}>
+                      {"\uD83C\uDFEA"} {t("rdKiranaMode")}
+                    </button>
+                  </div>
+                  <div className={`dm-mode-banner ${cfg.bannerClass}`} style={{ marginTop: 12 }}>
+                    <span style={{ fontSize: 20 }}>{cfg.emoji}</span>
+                    <div>
+                      <strong>{mode === "CONSUMER" ? t("rdModeConsumerTitle") : t("rdModeKiranaTitle")}</strong>
+                      <span style={{ marginLeft: 8, fontWeight: 400 }}>{mode === "CONSUMER" ? t("rdModeConsumerDesc") : t("rdModeKiranaDesc")}</span>
+                    </div>
+                  </div>
+                </section>
+
+                {/* Product Listings */}
+                <section className="dash-section">
+                  <div className="dash-section-head">
+                    <span className="dash-section-icon" aria-hidden="true">{"\uD83C\uDF31"}</span>
+                    <h2>{t("rdDirectFarmerProduce")}</h2>
+                  </div>
+                  <input id="produce-search" type="text" className="field-input dash-search"
+                    placeholder={t("rdSearchByCrop")} value={search}
+                    onChange={(e) => setSearch(e.target.value)} style={{ marginBottom: 8 }} />
+                  {listingsLoading && <p style={{ color: "#64748b", fontSize: 13, textAlign: "center", padding: "16px 0" }}>{t("rdLoadingListings")}</p>}
+                  {listingsError && <div className="form-error">{listingsError}</div>}
+                  {!listingsLoading && listings.length === 0 && !listingsError && (
+                    <p className="dash-empty">{t("rdNoProduceFound")}</p>
+                  )}
+                  <div className="dm-product-grid">
+                    {listings.map((listing) => (
+                      <ProductCard key={listing.id || listing._id} listing={listing} mode={mode} onAddToCart={handleAddToCart} t={t} />
+                    ))}
+                  </div>
+                </section>
+
+                {/* Cart & Checkout */}
+                <section className="dash-section">
+                  <div className="dash-section-head">
+                    <span className="dash-section-icon" aria-hidden="true">{"\uD83D\uDED2"}</span>
+                    <h2>
+                      {t("rdYourIndividualCart")}
+                      {cart.length > 0 && (
+                        <span style={{ marginLeft: 10, background: cfg.color, color: "#fff", borderRadius: "50%", padding: "2px 8px", fontSize: 13, fontWeight: 800 }}>
+                          {cart.length}
+                        </span>
+                      )}
+                    </h2>
+                  </div>
+                  <CartSection cart={cart} mode={mode} onRemove={handleRemoveFromCart} onCheckout={handleCheckout}
+                    loading={checkoutLoading} checkoutMsg={checkoutMsg} checkoutError={checkoutError} t={t} />
+                </section>
+
+                {/* Order History */}
+                <section className="dash-section">
+                  <div className="dash-section-head">
+                    <span className="dash-section-icon" aria-hidden="true">{"\uD83D\uDCE6"}</span>
+                    <h2>{t("rdMyDirectOrders")}</h2>
+                  </div>
+                  {ordersLoading && <p style={{ color: "#64748b", fontSize: 13 }}>{t("rdLoadingOrders")}</p>}
+                  {!ordersLoading && orders.length === 0 && (
+                    <p className="dash-empty">{t("rdNoOrdersYet")}</p>
+                  )}
+                  <div style={{ display: "grid", gap: 8 }}>
+                    {orders.map((order, idx) => {
+                      const orderMode = getOrderMode(order);
+                      const orderItems = order.items || [];
+                      return (
+                        <div key={order.id || order.orderNumber || idx} className="dm-order-item"
+                          id={`order-${order.id || order.orderNumber || idx}`}>
+                          <div>
+                            <strong>{order.orderNumber || order.id}</strong><br />
+                            <span style={{ color: "#64748b", fontSize: 12 }}>
+                              {orderItems.length > 0 ? orderItems.map((i) => `${i.cropName} ${i.quantity} ${t("unitKg")}`).join(", ") : "\u2014"}
+                            </span>
+                          </div>
+                          <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+                            {orderMode && <span className={`dm-order-badge ${orderMode}`}>{orderMode}</span>}
+                            <span className={`dash-badge dash-badge-${order.status || "pending"}`}>{order.status || "pending"}</span>
+                            <span style={{ fontWeight: 700, fontSize: 13, color: cfg.color }}>{formatINR(order.totalAmount)}</span>
+                            {order.paymentStatus === "paid" || order.status === "confirmed" ? (
+                              <span className="dash-badge" style={{ background: "#dcfce7", color: "#166534", fontWeight: 700, fontSize: 11 }}>
+                                ✓ Paid
+                              </span>
+                            ) : (
+                              <button
+                                type="button"
+                                className="btn btn-primary btn-sm"
+                                style={{ fontSize: 11, padding: "3px 8px", background: "#16a34a", borderColor: "#16a34a" }}
+                                onClick={() => {
+                                  setActivePaymentDetails({
+                                    title: `Marketplace Order Payment (${order.orderNumber || "Order"})`,
+                                    description: `Direct Sourcing Order · ${orderItems.length} item(s)`,
+                                    orderId: order.id || order._id,
+                                    paymentType: "MARKETPLACE_ORDER",
+                                    amount: order.totalAmount,
+                                    user: { name: user?.name, email: user?.email, phone: user?.phone },
+                                  });
+                                  setPaymentModalOpen(true);
+                                }}
+                              >
+                                💳 Pay Now
+                              </button>
+                            )}
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </section>
+              </>
+            )}
+
+            {/* ──── Community Group Buying ──── */}
+            {selectedFeature === "groupbuy" && (
+              <section className="dash-section">
+                <div className="dash-section-head" style={{ justifyContent: "space-between" }}>
+                  <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+                    <span className="dash-section-icon" aria-hidden="true">{"\uD83D\uDC69\u200D\uD83E\uDD1D\u200D\uD83D\uDC68"}</span>
+                    <h2>{t("rdCommunityGroupBuying", { mode })}</h2>
+                  </div>
+                  <button
+                    id="btn-toggle-create-group"
+                    type="button"
+                    className={`btn ${showCreateGroup ? "btn-outline" : "btn-primary"}`}
+                    style={{ fontSize: 13, padding: "6px 14px" }}
+                    onClick={() => { setShowCreateGroup(!showCreateGroup); setCreateErr(""); setCreateMsg(""); }}
+                  >
+                    {showCreateGroup ? t("cancel") : `\u2728 ${t("rdStartNewGroupOrder")}`}
+                  </button>
+                </div>
+
+                <p className="dash-note" style={{ marginBottom: 14 }}>
+                  {t("rdGroupBuyingDesc")}
+                </p>
+
+                {createMsg && <div className="form-ok" style={{ marginBottom: 12 }}>{createMsg}</div>}
+                {createErr && <div className="form-error" style={{ marginBottom: 12 }}>{createErr}</div>}
+
+                {/* Create Group Form */}
+                {showCreateGroup && (
+                  <form onSubmit={handleCreateGroupSubmit} className="gb-create-box">
+                    <h3 style={{ fontSize: 16, fontWeight: 700, marginBottom: 12, color: cfg.color }}>
+                      {"\uD83C\uDFE0"} {t("rdHostGroupOrder", { mode })}
+                    </h3>
+                    <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))", gap: 10, marginBottom: 12 }}>
+                      <label className="field">
+                        <span className="field-label">{t("rdCropName")}</span>
+                        <input type="text" className="field-input" value={formCrop} onChange={(e) => setFormCrop(e.target.value)} required />
+                      </label>
+                      <label className="field">
+                        <span className="field-label">{t("rdVarietyOptional")}</span>
+                        <input type="text" className="field-input" value={formVariety} onChange={(e) => setFormVariety(e.target.value)} placeholder="e.g. Red Hybrid" />
+                      </label>
+                      <label className="field">
+                        <span className="field-label">{t("rdTargetPoolQty")}</span>
+                        <input type="number" className="field-input" min="10" value={formTargetQty} onChange={(e) => setFormTargetQty(e.target.value)} required />
+                      </label>
+                      <label className="field">
+                        <span className="field-label">{t("rdNormalPrice")}</span>
+                        <input type="number" className="field-input" min="1" value={formNormPrice} onChange={(e) => setFormNormPrice(e.target.value)} required />
+                      </label>
+                      <label className="field">
+                        <span className="field-label">{t("rdGroupDiscountPrice")}</span>
+                        <input type="number" className="field-input" min="1" value={formGrpPrice} onChange={(e) => setFormGrpPrice(e.target.value)} required />
+                      </label>
+                      <label className="field">
+                        <span className="field-label">{t("rdYourInitialQty", { min: cfg.minQty, max: cfg.maxQty })}</span>
+                        <input type="number" className="field-input" min={cfg.minQty} max={cfg.maxQty} value={formInitQty} onChange={(e) => setFormInitQty(e.target.value)} required />
+                      </label>
+                      <label className="field" style={{ gridColumn: "1 / -1" }}>
+                        <span className="field-label">{t("rdCommunityPickup")}</span>
+                        <input type="text" className="field-input" value={formPickup} onChange={(e) => setFormPickup(e.target.value)} placeholder="e.g. Sector 12 Market Hub Gate 3" />
+                      </label>
+                    </div>
+                    <button id="btn-submit-create-group" type="submit" className={`btn ${cfg.btnClass}`} style={{ width: "100%", padding: "10px" }} disabled={createLoading}>
+                      {createLoading ? t("rdCreatingGroup") : `\uD83C\uDFE0 ${t("rdCreateHostGroupOrder")}`}
+                    </button>
+                  </form>
+                )}
+
+                {/* Group Orders Cards Grid */}
+                {groupsLoading && <p style={{ color: "#64748b", fontSize: 13 }}>{t("rdLoadingGroupOrders")}</p>}
+
+                {!groupsLoading && groupOrders.length === 0 && (
+                  <p className="dash-empty">{t("rdNoGroupOrders", { mode })}</p>
+                )}
+
+                <div className="gb-grid">
+                  {groupOrders.map((group) => (
+                    <GroupOrderCard
+                      key={group.id || group._id}
+                      group={group}
+                      mode={mode}
+                      currentUser={user}
+                      onJoinSuccess={() => loadGroupOrders(mode)}
+                      t={t}
+                    />
+                  ))}
+                </div>
+              </section>
+            )}
+
+            {/* ──── Fair-Price Auditor ──── */}
+            {selectedFeature === "fairprice" && (
+              <FairPriceAuditor />
+            )}
+
+            {/* ──── Wholesaler Reputation ──── */}
+            {selectedFeature === "reputation" && (
+              <WholesalerReputationEngine orders={orders} />
+            )}
+
+            {/* ──── Dedicated Orders & Payments View ──── */}
+            {selectedFeature === "payments" && (
+              <section className="dash-section" id="retailer-payments-view">
+                <div className="dash-section-head">
+                  <span className="dash-section-icon" aria-hidden="true">💳</span>
+                  <div>
+                    <h2>Orders &amp; Payment Settlements</h2>
+                    <p className="dash-row-sub" style={{ marginTop: "2px" }}>
+                      Direct marketplace order history and instant Razorpay checkout status.
+                    </p>
+                  </div>
+                </div>
+
+                <div style={{ background: "linear-gradient(135deg, #f0fdf4 0%, #ecfdf5 100%)", border: "1px solid #a7f3d0", borderRadius: 12, padding: "16px 20px", marginBottom: 20 }}>
+                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 10 }}>
+                    <div>
+                      <strong style={{ fontSize: "16px", color: "#065f46" }}>Total Orders: {orders.length}</strong>
+                      <div style={{ fontSize: "13px", color: "#047857", marginTop: 2 }}>
+                        Total Spend: <strong>{formatINR(orders.reduce((sum, o) => sum + Number(o.totalAmount || 0), 0))}</strong>
+                      </div>
+                    </div>
+                    <span style={{ fontSize: "12px", background: "#d1fae5", color: "#065f46", fontWeight: 700, padding: "4px 10px", borderRadius: 8 }}>
+                      Razorpay Test Mode Active
+                    </span>
+                  </div>
+                </div>
+
+                {ordersLoading && <p style={{ color: "#64748b", fontSize: 13 }}>{t("rdLoadingOrders")}</p>}
+                {!ordersLoading && orders.length === 0 && (
+                  <p className="dash-empty">{t("rdNoOrdersYet")}</p>
+                )}
+
+                <div style={{ display: "grid", gap: 10 }}>
+                  {orders.map((order, idx) => {
+                    const orderMode = getOrderMode(order);
+                    const orderItems = order.items || [];
+                    const isPaid = order.paymentStatus === "paid" || order.status === "confirmed";
+                    return (
+                      <div
+                        key={order.id || order.orderNumber || idx}
+                        className="dm-order-item"
+                        style={{ padding: "16px", background: "#fff", border: "1.5px solid #e2e8f0", borderRadius: "10px" }}
+                      >
+                        <div>
+                          <strong style={{ fontSize: "15px" }}>{order.orderNumber || order.id}</strong><br />
+                          <span style={{ color: "#64748b", fontSize: 13 }}>
+                            {orderItems.length > 0 ? orderItems.map((i) => `${i.cropName} (${i.quantity} ${t("unitKg")})`).join(", ") : "Direct Produce"}
+                          </span>
+                        </div>
+                        <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
+                          {orderMode && <span className={`dm-order-badge ${orderMode}`}>{orderMode}</span>}
+                          <span style={{ fontWeight: 800, fontSize: 15, color: "#16a34a" }}>{formatINR(order.totalAmount)}</span>
+                          {isPaid ? (
+                            <span className="dash-badge" style={{ background: "#dcfce7", color: "#166534", fontWeight: 700, padding: "6px 12px" }}>
+                              ✓ Paid via Razorpay
+                            </span>
+                          ) : (
+                            <button
+                              type="button"
+                              className="btn btn-primary btn-sm"
+                              style={{ background: "#16a34a", borderColor: "#16a34a", fontWeight: 700 }}
+                              onClick={() => {
+                                setActivePaymentDetails({
+                                  title: `Marketplace Order Payment (${order.orderNumber || "Order"})`,
+                                  description: `Direct Sourcing Order · ${orderItems.length} item(s)`,
+                                  orderId: order.id || order._id,
+                                  paymentType: "MARKETPLACE_ORDER",
+                                  amount: order.totalAmount,
+                                  user: { name: user?.name, email: user?.email, phone: user?.phone },
+                                });
+                                setPaymentModalOpen(true);
+                              }}
+                            >
+                              💳 Pay Now ({formatINR(order.totalAmount)})
+                            </button>
+                          )}
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </section>
+            )}
+          </div>
+
+          <div style={{ marginTop: "24px" }}>
+            <button
+              type="button"
+              className="btn btn-outline"
+              onClick={() => setSelectedFeature(null)}
+            >
+              ⬅ Back to Retailer Dashboard
+            </button>
+          </div>
         </div>
-      </section>
+      )}
 
       <div className="entry-actions" style={{ marginTop: "28px" }}>
         <Link to="/" className="btn btn-outline">{t("backToHome")}</Link>
         <button type="button" className="btn btn-secondary" onClick={handleLogout}>{t("logout")}</button>
       </div>
+
+      <RazorpayPaymentModal
+        isOpen={paymentModalOpen}
+        onClose={() => setPaymentModalOpen(false)}
+        paymentDetails={activePaymentDetails}
+        onSuccess={handlePaymentSuccess}
+        onFail={(err) => setCheckoutError(err)}
+      />
     </section>
   );
 }

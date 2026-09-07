@@ -215,4 +215,4 @@ clusterSchema.methods.toJSON = function () {
   return obj;
 };
 
-export default mongoose.model("Cluster", clusterSchema);
+export default mongoose.models.Cluster || mongoose.model("Cluster", clusterSchema);

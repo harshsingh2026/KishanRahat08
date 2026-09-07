@@ -10,18 +10,18 @@ router.use(authenticate);
 
 // Configurable Weight Tiers
 export const WEIGHT_TIERS = [
-  { min: 0, max: 100, charge: 50, label: "0–100 kg Tier (?50)" },
-  { min: 101, max: 500, charge: 200, label: "101–500 kg Tier (?200)" },
-  { min: 501, max: 1000, charge: 450, label: "501–1000 kg Tier (?450)" },
-  { min: 1001, max: Infinity, charge: 800, label: "1000+ kg Tier (?800)" },
+  { min: 0, max: 100, charge: 50, label: "0-100 kg Tier (â‚¹50)" },
+  { min: 101, max: 500, charge: 200, label: "101-500 kg Tier (â‚¹200)" },
+  { min: 501, max: 1000, charge: 450, label: "501-1000 kg Tier (â‚¹450)" },
+  { min: 1001, max: Infinity, charge: 800, label: "1000+ kg Tier (â‚¹800)" },
 ];
 
 const FALLBACK_FARES = [];
 
 /**
  * Deterministic, auditable standard fare calculation formula:
- * Standard Fare = Base Fare + (Distance × Fuel Rate) + Weight Tier Charge
- * Allowed Band = Standard Fare ± 10%
+ * Standard Fare = Base Fare + (Distance * Fuel Rate) + Weight Tier Charge
+ * Allowed Band = Standard Fare Â± 10%
  */
 export function calculateStandardFare({ baseFare = 150, distanceKm, fuelRatePerKm = 12, weightKg }) {
   const dist = Number(distanceKm);
@@ -77,12 +77,12 @@ router.get("/", (req, res) => {
   res.json({
     success: true,
     role: "logistics",
-    user: req.user.toSafeJSON(),
+    user: req.user.toSafeJSON ? req.user.toSafeJSON() : req.user,
   });
 });
 
 // POST /api/logistics/fare/calculate
-// Calculate standard fare and ±10% allowed pricing band
+// Calculate standard fare and Â±10% allowed pricing band
 router.post("/fare/calculate", (req, res) => {
   const body = req.body && typeof req.body === "object" ? req.body : {};
   const { distanceKm, weightKg, baseFare = 150, fuelRatePerKm = 12, proposedFare } = body;
@@ -90,7 +90,6 @@ router.post("/fare/calculate", (req, res) => {
   try {
     const fare = calculateStandardFare({ baseFare, distanceKm, fuelRatePerKm, weightKg });
     let finalApprovedFare = fare.standardFare;
-    let warning = null;
 
     if (proposedFare !== undefined && proposedFare !== null && proposedFare !== "") {
       const propNum = Number(proposedFare);
@@ -98,11 +97,11 @@ router.post("/fare/calculate", (req, res) => {
         return res.status(400).json({ error: "validation", message: "Proposed fare must be a valid number." });
       }
 
-      // STRICT BACKEND ENFORCEMENT OF ±10% PRICING BAND
+      // STRICT BACKEND ENFORCEMENT OF Â±10% PRICING BAND
       if (propNum < fare.minAllowedFare || propNum > fare.maxAllowedFare) {
         return res.status(400).json({
           error: "out_of_band",
-          message: `Proposed fare ?${propNum.toFixed(2)} is outside the platform-enforced ±10% pricing band (Allowed: ?${fare.minAllowedFare.toFixed(2)} to ?${fare.maxAllowedFare.toFixed(2)}) for standard fare ?${fare.standardFare.toFixed(2)}.`,
+          message: "Proposed fare â‚¹" + propNum.toFixed(2) + " is outside the platform-enforced Â±10% pricing band (Allowed: â‚¹" + fare.minAllowedFare.toFixed(2) + " to â‚¹" + fare.maxAllowedFare.toFixed(2) + ") for standard fare â‚¹" + fare.standardFare.toFixed(2) + ".",
           fare,
         });
       }
@@ -119,7 +118,7 @@ router.post("/fare/calculate", (req, res) => {
 });
 
 // POST /api/logistics/fare/save
-// Calculate, enforce ±10% limit, and save persisted fare record to MongoDB
+// Calculate, enforce Â±10% limit, and save persisted fare record to MongoDB
 router.post("/fare/save", async (req, res) => {
   const body = req.body && typeof req.body === "object" ? req.body : {};
   const { orderId = "ORD-GENERAL", shipmentId, distanceKm, weightKg, baseFare = 150, fuelRatePerKm = 12, proposedFare } = body;
@@ -135,11 +134,11 @@ router.post("/fare/save", async (req, res) => {
         return res.status(400).json({ error: "validation", message: "Proposed fare must be a valid number." });
       }
 
-      // STRICT BACKEND ENFORCEMENT OF ±10% PRICING BAND
+      // STRICT BACKEND ENFORCEMENT OF Â±10% PRICING BAND
       if (propNum < fare.minAllowedFare || propNum > fare.maxAllowedFare) {
         return res.status(400).json({
           error: "out_of_band",
-          message: `Proposed fare ?${propNum.toFixed(2)} is outside the platform-enforced ±10% pricing band (Allowed: ?${fare.minAllowedFare.toFixed(2)} to ?${fare.maxAllowedFare.toFixed(2)}) for standard fare ?${fare.standardFare.toFixed(2)}.`,
+          message: "Proposed fare â‚¹" + propNum.toFixed(2) + " is outside the platform-enforced Â±10% pricing band (Allowed: â‚¹" + fare.minAllowedFare.toFixed(2) + " to â‚¹" + fare.maxAllowedFare.toFixed(2) + ") for standard fare â‚¹" + fare.standardFare.toFixed(2) + ".",
           fare,
         });
       }
@@ -173,7 +172,7 @@ router.post("/fare/save", async (req, res) => {
     }
 
     // Fallback store for offline resilience
-    const fallbackId = `fare_${Date.now()}`;
+    const fallbackId = "fare_" + Date.now();
     const fallbackRecord = {
       ...payload,
       id: fallbackId,

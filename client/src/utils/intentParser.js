@@ -40,6 +40,10 @@ export const INTENTS = {
   DELETE_PRODUCE: "DELETE_PRODUCE",
   UPDATE_PRODUCE: "UPDATE_PRODUCE",
   GET_OTP: "GET_OTP",
+  BOOK_VEHICLE: "BOOK_VEHICLE",
+  SEARCH_CROPS: "SEARCH_CROPS",
+  UPDATE_PROFILE: "UPDATE_PROFILE",
+  ORDER_DETAILS: "ORDER_DETAILS",
   UNKNOWN: "UNKNOWN",
 };
 
@@ -88,28 +92,28 @@ const TRIGGERS = {
     mr: ["भाव", "बाजार भाव", "मंडी भाव", "दर", "किंमत", "मार्केट भाव", "आजचा भाव", "मार्केट दर", "मंडी"],
   },
   CREATE_PRODUCE_LISTING: {
-    en: ["add produce", "list produce", "create listing", "add my crop", "add crop", "sell my crop", "sell crop", "new produce", "create a listing", "add a listing", "sell", "list", "add", "list wheat", "list tomato", "list onion"],
-    hi: ["लिस्टिंग", "बनाओ", "बेचना", "बेचना है", "सूचीबद्ध", "फसल जोड़ें", "उत्पाद जोड़ें", "मेरी फसल जोड़ो", "फसल बेचनी है", "नई लिस्टिंग"],
-    or: ["ଲିଷ୍ଟିଂ", "ତାଲିକା", "ବିକ୍ରି", "ବନାଅ", "ଫସଲ ଯୋଡ଼", "ଉତ୍ପାଦ ଯୋଡ଼", "ନୂଆ ଲିଷ୍ଟିଂ"],
-    mr: ["लिस्टिंग", "विकायचे आहे", "नोंदणी", "यादी", "तयार करा", "पीक जोडा", "नवीन पीक", "उत्पादन जोडा", "पीक विकायचे"],
+    en: ["add produce", "list produce", "create listing", "add my crop", "list my crop", "list crop", "add crop", "sell my crop", "sell crop", "new produce", "create a listing", "add a listing", "add a crop", "list my wheat", "list my tomato", "list my onion", "list my potato", "list wheat", "list tomato", "list onion", "add wheat", "add tomato", "sell"],
+    hi: ["फसल जोड़ें", "मेरी फसल जोड़ो", "फसल जोड़ो", "फसल बेचनी है", "बेचना है", "उत्पाद जोड़ें", "नई लिस्टिंग", "लिस्टिंग बनाओ", "मेरी फसल बेचो", "फसल बेचो", "सूचीबद्ध", "जोड़ो", "जोड़ें"],
+    or: ["ଫସଲ ଯୋଡ଼", "ଉତ୍ପାଦ ଯୋଡ଼", "ନୂଆ ଲିଷ୍ଟିଂ", "ଫସଲ ବିକ୍ରି", "ଲିଷ୍ଟିଂ ବନାଅ", "ଯୋଡ଼"],
+    mr: ["पीक जोडा", "नवीन पीक", "उत्पादन जोडा", "पीक विकायचे", "नवीन लिस्टिंग", "लिस्टिंग करा", "पीक विक्री", "जोडा"],
   },
   DELETE_PRODUCE: {
-    en: ["delete produce", "delete listing", "remove crop", "remove produce", "delete my produce"],
-    hi: ["हटाओ", "डिलीट", "फसल हटाओ", "लिस्टिंग हटाओ", "डिलीट करो"],
+    en: ["delete produce", "delete listing", "remove crop", "remove produce", "delete my produce", "delete crop", "delete my crop", "delete", "remove"],
+    hi: ["हटाओ", "डिलीट", "फसल हटाओ", "लिस्टिंग हटाओ", "डिलीट करो", "हटाना"],
     or: ["ହଟାଅ", "ଡିଲିଟ"],
     mr: ["हटवा", "डीलीट करा", "पीक हटवा"],
   },
   VIEW_MY_PRODUCE: {
-    en: ["show my produce", "my produce", "show my crops", "my crops", "see my produce", "view produce", "show produce", "my listings", "what crops have i listed", "list my produce"],
-    hi: ["उपज दिखाओ", "फसल दिखाओ", "मेरी उपज", "मेरी फसल", "उपज दिखा", "मेरी फसलें", "मेरी लिस्टिंग", "मेरी उपज दिखाओ"],
-    or: ["ଉତ୍ପାଦ ଦେଖାଅ", "ମୋର ଉତ୍ପାଦ", "ମୋର ଫସଲ", "ଫସଲ ଦେଖାଅ", "ମୋର ତାଲିକା"],
-    mr: ["माझे उत्पादन", "माझी पिके", "उत्पादन दाखवा", "पीक दाखवा", "माझी लिस्टिंग", "माझी पिके दाखवा"],
+    en: ["show my produce", "my produce", "show my crops", "my crops", "see my produce", "view produce", "show produce", "my listings", "what crops have i listed", "view my produce", "check my produce", "open my produce", "my crop listings"],
+    hi: ["उपज दिखाओ", "फसल दिखाओ", "मेरी उपज", "मेरी फसल", "उपज दिखा", "मेरी फसलें", "मेरी लिस्टिंग", "मेरी उपज दिखाओ", "उपज देखें", "मेरी फसल दिखाओ"],
+    or: ["ଉତ୍ପାଦ ଦେଖାଅ", "ମୋର ଉତ୍ପାଦ", "ମୋର ଫସଲ", "ଫସଲ ଦେଖାଅ", "ମୋର ତାଲିକା", "ମୋର ଉତ୍ପାଦ ଦେଖାଅ"],
+    mr: ["माझे उत्पादन", "माझी पिके", "उत्पादन दाखवा", "पीक दाखवा", "माझी लिस्टिंग", "माझी पिके दाखवा", "माझे उत्पादन दाखवा"],
   },
   VIEW_ORDERS: {
-    en: ["show my orders", "do i have any orders", "what is my order status", "my orders", "orders", "show orders", "view orders", "what orders do i have", "order status"],
-    hi: ["ऑर्डर दिखाओ", "मेरे ऑर्डर", "क्या ऑर्डर हैं", "ऑर्डर की स्थिति", "मेरे आदेश", "मेरे ऑर्डर दिखाओ"],
-    or: ["ଅର୍ଡର ଦେଖାଅ", "ମୋର ଅର୍ଡର", "ଅର୍ଡର ସ୍ଥିତି", "ମୋର ଅର୍ଡର ଦେଖାଅ"],
-    mr: ["ऑर्डर दाखवा", "माझ्या ऑर्डर्स", "माझे ऑर्डर्स", "ऑर्डर काय आहेत"],
+    en: ["show my orders", "do i have any orders", "what is my order status", "my orders", "orders", "show orders", "view orders", "what orders do i have", "order status", "pending orders", "show pending orders", "show my pending orders"],
+    hi: ["ऑर्डर दिखाओ", "मेरे ऑर्डर", "क्या ऑर्डर हैं", "ऑर्डर की स्थिति", "मेरे आदेश", "मेरे ऑर्डर दिखाओ", "लंबित ऑर्डर", "पेंडिंग ऑर्डर", "लंबित ऑर्डर दिखाओ", "पेंडिंग ऑर्डर दिखाओ"],
+    or: ["ଅର୍ଡର ଦେଖାଅ", "ମୋର ଅର୍ଡର", "ଅର୍ଡର ସ୍ଥିତି", "ମୋର ଅର୍ଡର ଦେଖାଅ", "ବାକି ଅର୍ଡର"],
+    mr: ["ऑर्डर दाखवा", "माझ्या ऑर्डर्स", "माझे ऑर्डर्स", "ऑर्डर काय आहेत", "प्रलंबित ऑर्डर्स"],
   },
   CHECK_DELIVERY_STATUS: {
     en: ["where is my delivery", "track my order", "delivery status", "track delivery", "track", "shipping", "delivered", "logistics status", "track shipment", "when will my crop be picked up"],
@@ -118,13 +122,13 @@ const TRIGGERS = {
     mr: ["डिलिव्हरी कुठे आहे", "ट्रॅक करा", "डिलिव्हरी", "ट्रॅक", "पिकअप कधी", "डिलिव्हरी स्थिती"],
   },
   NEARBY_REQUIREMENTS: {
-    en: ["nearby requirements", "nearby rfqs", "buyer requirements", "open requirements", "nearby demands", "what do buyers need", "rfq", "requirements near me", "buyer demands", "show nearby buyer requirements", "buyer needs"],
-    hi: ["पास की जरूरतें", "पास के RFQ", "खरीदार जरूरतें", "खुली जरूरतें", "मांग", "क्या चाहिए खरीदारों को", "जरूरतें", "पास में क्या मांग है", "नजदीकी खरीददार", "नजदीकी जरूरतें", "पास के खरीदार"],
+    en: ["nearby requirements", "nearby rfqs", "buyer requirements", "open requirements", "nearby demands", "what do buyers need", "rfq", "requirements near me", "buyer demands", "show nearby buyer requirements", "buyer needs", "available buyers", "show buyers", "list buyers"],
+    hi: ["पास की जरूरतें", "पास के RFQ", "खरीदार जरूरतें", "खुली जरूरतें", "मांग", "क्या चाहिए खरीदारों को", "जरूरतें", "पास में क्या मांग है", "नजदीकी खरीददार", "नजदीकी जरूरतें", "पास के खरीदार", "खरीदार", "आसपास खरीदार"],
     or: ["ପାଖର ଆବଶ୍ୟକତା", "ପାଖ RFQ", "କ୍ରେତା ଆବଶ୍ୟକତା", "ଖୋଲା ଆବଶ୍ୟକତା", "ଚାହିଦା", "ପାଖରେ ଆବଶ୍ୟକତା", "ନିକଟସ୍ଥ ଆବଶ୍ୟକତା", "କ୍ରେତାଙ୍କ ଚାହିଦା"],
     mr: ["जवळच्या गरजा", "जवळचे RFQ", "खरेदीदार गरजा", "उघड्या गरजा", "मागणी", "खरेदीदारांना काय हवे", "जवळील खरेदी", "जवळच्या खरेदी", "खरेदीदारांची मागणी"],
   },
   SEND_OFFER: {
-    en: ["send offer", "send an offer", "submit offer", "make an offer", "give offer", "offer to sell", "place offer", "place a bid", "bid on rfq", "respond to rfq", "offer price", "send bid", "make a bid", "make an offer", "submit a bid"],
+    en: ["send offer", "send an offer", "submit offer", "make an offer", "give offer", "offer to sell", "place offer", "place a bid", "bid on rfq", "respond to rfq", "offer price", "send bid", "make a bid", "make an offer", "submit a bid", "offer"],
     hi: ["ऑफर भेजो", "ऑफर दो", "कीमत भेजो", "ऑफर करो", "बेचने का ऑफर", "जवाब दो", "ऑफर बनाओ", "ऑफर पाठवा"],
     or: ["ଅଫର ପଠାଅ", "ଅଫର ଦିଅ", "ମୂଲ୍ୟ ପଠାଅ", "ଅଫର କର", "ବିକ୍ରି ଅଫର", "ବିଡ ଦିଅ", "ବିଡ ପଠାଅ"],
     mr: ["ऑफर पाठवा", "अफर पाठवा", "ऑफर द्या", "किंमत पाठवा", "ऑफर करा", "विक्री ऑफर", "बोली लावा", "बोली पाठवा"],
@@ -183,6 +187,61 @@ const TRIGGERS = {
     or: ["ଓଟିପି", "ମୋର ଓଟିପି", "ଡେଲିଭରି ଓଟିପି"],
     mr: ["ओटीपी", "माझा ओटीपी", "डिलिव्हरी ओटीपी", "ओटीपी सांगा"],
   },
+  BOOK_VEHICLE: {
+    en: ["book a vehicle", "book vehicle", "vehicle book", "book truck", "reserve truck", "hire vehicle", "gadi book karo", "truck book karo", "book tempo"],
+    hi: ["गाड़ी बुक करो", "गाड़ी बुक", "ट्रक बुक करो", "वाहन बुक करो", "गाड़ी बुक करें"],
+    or: ["ଗାଡି ବୁକ କର", "ଟ୍ରକ ବୁକ କର"],
+    mr: ["गाडी बुक करा", "ट्रक बुक करा", "वाहन बुक करा"],
+  },
+  SEARCH_CROPS: {
+    en: ["search crops", "find crops", "search produce", "search marketplace", "crops search", "search crop"],
+    hi: ["फसलें खोजो", "फसल खोजो", "फसल ढूंढो", "बाजार में खोजो", "फसल तलाश करो"],
+    or: ["ଫସଲ ଖୋଜ", "ପଣ୍ୟ ଖୋଜ"],
+    mr: ["पिके शोधा", "पीक शोधा"],
+  },
+  UPDATE_PROFILE: {
+    en: ["update profile", "edit profile", "change profile", "update my profile", "edit my profile", "update account"],
+    hi: ["प्रोफाइल अपडेट करो", "मेरी प्रोफाइल बदलो", "प्रोफाइल बदलो", "प्रोफाइल अपडेट"],
+    or: ["ପ୍ରୋଫାଇଲ ଅପଡେଟ କର"],
+    mr: ["प्रोफाइल अपडेट करा", "प्रोफाइल संपादित करा"],
+  },
+  UPDATE_PRODUCE: {
+    en: [
+      "edit produce", "edit crop", "edit listing", "edit my crop", "edit my produce",
+      "edit my listing", "edit my wheat", "edit my onion", "edit produce listing",
+      "update produce", "update crop", "update listing", "update my crop",
+      "update my produce", "update my listing", "update my wheat", "update my onion",
+      "modify listing", "modify crop", "modify produce", "change crop",
+      "change listing", "change produce", "change my crop", "change my produce",
+      "change quantity", "change price", "change the quantity", "change the price",
+    ],
+    hi: [
+      "फसल एडिट करो", "फसल बदलो", "लिस्टिंग बदलो", "उपज बदलो", "मेरी फसल बदलो",
+      "फसल अपडेट करो", "लिस्टिंग अपडेट करो", "उपज अपडेट करो", "मेरी फसल संपादित करो",
+      "मात्रा बदलो", "कीमत बदलो", "मात्रा अपडेट करो", "कीमत अपडेट करो",
+    ],
+    or: [
+      "ଫସଲ ବଦଳାଅ", "ଲିଷ୍ଟିଂ ବଦଳାଅ", "ଫସଲ ଅପଡେଟ କର", "ଲିଷ୍ଟିଂ ଅପଡେଟ କର",
+      "ଫସଲ ସଂଶୋଧନ କର", "ଲିଷ୍ଟିଂ ସଂଶୋଧନ କର", "ପରିମାଣ ବଦଳାଅ", "ଦର ବଦଳାଅ",
+    ],
+    mr: [
+      "पीक संपादित करा", "पीक बदला", "लिस्टिंग बदला", "पीक अपडेट करा",
+      "लिस्टिंग अपडेट करा", "उत्पादन बदला", "प्रमाण बदला", "किंमत बदला",
+    ],
+  },
+  ORDER_DETAILS: {
+    en: [
+      "order details", "my order details", "details of my order", "details of my latest order",
+      "show order details", "view order details", "order info", "show my order details",
+      "order detail", "details for order", "details about my order",
+    ],
+    hi: [
+      "ऑर्डर विवरण", "मेरे ऑर्डर का विवरण", "ऑर्डर की जानकारी", "ऑर्डर विवरण दिखाओ",
+      "ऑर्डर की जानकारी दिखाओ", "ऑर्डर डिटेल", "ऑर्डर का ब्यौरा",
+    ],
+    or: ["ଅର୍ଡର ବିବରଣୀ", "ଅର୍ଡର ସବିଶେଷ", "ମୋର ଅର୍ଡର ବିବରଣୀ", "ଅର୍ଡର ବିବରଣୀ ଦେଖାଅ"],
+    mr: ["ऑर्डर तपशील", "माझ्या ऑर्डरची माहिती", "ऑर्डर डिटेल", "ऑर्डर तपशील दाखवा"],
+  },
 };
 
 /**
@@ -191,7 +250,7 @@ const TRIGGERS = {
 export function normalizeText(text) {
   return String(text || "")
     .toLowerCase()
-    .replace(/[.,!?;:"'()\[\]{}]/g, " ")
+    .replace(/[.!?;:"'()\[\]{}]/g, " ")
     .replace(/\s+/g, " ")
     .trim();
 }
@@ -233,20 +292,66 @@ export function extractCrop(text) {
       return canonical;
     }
   }
+
+  // Fallback: extract candidate crop from natural mandi price phrasings
+  const patterns = [
+    /(?:mandi\s+price|price|rate|mandi\s+rate|cost|market\s+price|market\s+rate)\s+(?:of|for)\s+([a-z]+)/i,
+    /(?:check|show|tell|what\s+is|get)\s+(?:the\s+)?(?:today'?s\s+)?([a-z]+)\s+(?:mandi\s+)?(?:price|rate|prices|rates)/i,
+    /([a-z]+)\s+(?:mandi\s+price|market\s+price|mandi\s+rate|market\s+rate|mandi|price|rate)/i,
+    /(?:भाव|दाम|कीमत|दर)\s+([^\s]+)\s+(?:का|की|के)/i,
+    /([^\s]+)\s+(?:का|की|चे|च्या|ର)\s+(?:भाव|दाम|कीमत|दर|मंडी|दरा)/i,
+  ];
+
+  const stopWords = new Set(["the", "a", "an", "is", "of", "for", "in", "to", "my", "today", "todays", "current", "live", "check", "show", "tell", "what", "mandi", "market", "price", "rate", "prices", "rates", "cost", "all"]);
+
+  for (const pat of patterns) {
+    const match = normalized.match(pat);
+    if (match && match[1]) {
+      const candidate = match[1].toLowerCase().trim();
+      if (candidate && !stopWords.has(candidate) && candidate.length >= 2) {
+        return candidate;
+      }
+    }
+  }
+
   return null;
 }
 
 /**
- * Extract price from text (e.g. "2500 rupees", "₹3000", "2000 रुपये")
+ * Extract price from text (e.g. "2500 rupees", "₹3000", "2000 रुपये", "rate 2500", "for 2500")
  */
 export function extractPrice(text) {
   const normalized = normalizeText(text);
-  const latinNumber = normalized.match(/₹?\s*(\d[\d,]*)/);
-  if (latinNumber) {
-    const cleaned = latinNumber[1].replace(/[,\s]/g, "");
-    const parsed = parseFloat(cleaned);
-    if (Number.isFinite(parsed) && parsed >= 0) return parsed;
+
+  // All explicit-price matches across both directions ("at 2000", "₹3000",
+  // "दर 2500", "2000 rupees", "30 per kg"). Word boundaries keep "at" from
+  // matching inside "wheat"; the LEFTMOST match wins so "30 rupees per kg for
+  // 500 kg" is 30 (rupees) and never 500 (the later quantity).
+  const explicitPattern =
+    /(?:₹|\b(?:rupees?|inr|price|rate|for|at)\b|\brs\.?|रुपये|रुपया|टଙ୍କာ|दर|भाव|कीमत|किंमत)\s*(\d[\d,]*)/i;
+  const reversePattern = /(\d[\d,]*)\s*(?:₹|rs\.?|rupees?|inr|रुपये|रुपया|टଙ୍କା|प्रति|per|\/)/i;
+
+  let bestIndex = Infinity;
+  let bestValue = null;
+  for (const re of [explicitPattern, reversePattern]) {
+    const m = re.exec(normalized);
+    if (m) {
+      const val = parseFloat(m[1].replace(/,/g, ""));
+      if (Number.isFinite(val) && val > 0 && m.index < bestIndex) {
+        bestIndex = m.index;
+        bestValue = val;
+      }
+    }
   }
+  if (bestValue !== null) return bestValue;
+
+  // Pure number utterance (e.g. "2500" or "₹ 2500")
+  const pureNumber = normalized.match(/^\s*₹?\s*(\d[\d,]*)\s*$/);
+  if (pureNumber) {
+    const val = parseFloat(pureNumber[1].replace(/,/g, ""));
+    if (Number.isFinite(val) && val > 0) return val;
+  }
+
   return null;
 }
 
@@ -279,7 +384,8 @@ export function extractDate(text) {
     }
   }
 
-  return today.toISOString().split("T")[0];
+  // No date was mentioned — return null so callers never fabricate one.
+  return null;
 }
 
 /**
@@ -301,47 +407,75 @@ export function parseAffirmation(text, lang = "hi") {
 
 /**
  * Extract a quantity + unit pair from text.
+ *
+ * Only a number directly attached to a unit ("500 kg", "2 quintals") is trusted
+ * as quantity, so a price like "30 rupees per kg" is never mistaken for 30 kg.
+ * A bare number that is not part of a currency/price expression is used only
+ * as a fallback (e.g. a pure "50" answer to the quantity question).
  */
 export function extractQuantity(text) {
   const normalized = normalizeText(text);
 
-  let matchedUnit = null;
+  // 1. Number immediately adjacent to a unit alias — highest confidence.
+  const unitPatterns = [];
   for (const [canonical, langs] of Object.entries(UNITS)) {
-    if (matchedUnit) break;
     for (const aliases of Object.values(langs)) {
       for (const alias of aliases) {
-        if (matchesPhrase(normalized, normalizeText(alias))) {
-          matchedUnit = canonical;
-          break;
-        }
+        const normAlias = normalizeText(alias);
+        unitPatterns.push({ canonical, normAlias });
       }
-      if (matchedUnit) break;
+    }
+  }
+  unitPatterns.sort((a, b) => b.normAlias.length - a.normAlias.length);
+  for (const { canonical, normAlias } of unitPatterns) {
+    const re = new RegExp(`(\\d[\\d,]*)\\s*(?:${escapeRegex(normAlias)})`, "i");
+    const m = normalized.match(re);
+    if (m) {
+      const qty = parseFloat(m[1].replace(/,/g, ""));
+      if (Number.isFinite(qty) && qty > 0) return { quantity: qty, unit: canonical };
     }
   }
 
-  let quantity = null;
-  const latinNumber = normalized.match(/\d[\d,]*/);
-  if (latinNumber) {
-    const cleaned = latinNumber[0].replace(/[,\s]/g, "");
-    const parsed = parseInt(cleaned, 10);
-    if (Number.isFinite(parsed)) quantity = parsed;
+  // 2. Bare number that is NOT part of a price/currency expression.
+  // A number glued to a price marker on either side ("at 30", "₹30",
+  // "30 rupees", "30 per kg") is a price, never a quantity.
+  const numRe = /\d[\d,]*/g;
+  let m;
+  let bareQty = null;
+  while ((m = numRe.exec(normalized)) !== null) {
+    const idx = m.index;
+    const end = idx + m[0].length;
+    const before = normalized.slice(0, idx);
+    const after = normalized.slice(end);
+    const priceBefore = /(?:₹|rs\.?|rupees?|inr|रुपये|रुपया|टଙ୍କା|price|rate|for|at|दाम|दर|भाव|कीमत|किंमत)\s*$/.test(before);
+    const priceAfter = /^\s*(?:₹|rs\.?|rupees?|inr|रुपये|रुपया|टଙ୍କା|प्रति|per|\/)/.test(after);
+    if (!priceBefore && !priceAfter) {
+      bareQty = m[0];
+      break;
+    }
+  }
+  if (bareQty) {
+    const qty = parseFloat(bareQty.replace(/,/g, ""));
+    if (Number.isFinite(qty) && qty > 0) return { quantity: qty, unit: null };
   }
 
-  if (quantity === null) {
-    const map = { "०": "0", "१": "1", "२": "2", "३": "3", "४": "4", "५": "5", "६": "6", "७": "7", "८": "8", "९": "9" };
-    const dn = normalized.match(/[०-९]{1,6}/);
-    if (dn) quantity = parseInt(dn[0].split("").map((c) => map[c]).join(""), 10);
+  // 3. Devanagari digits (e.g. "५० किलो").
+  const map = { "०": "0", "१": "1", "२": "2", "३": "3", "४": "4", "५": "5", "६": "6", "७": "7", "८": "8", "९": "9" };
+  const dn = normalized.match(/[०-९]{1,6}/);
+  if (dn) {
+    const qty = parseInt(dn[0].split("").map((c) => map[c]).join(""), 10);
+    if (Number.isFinite(qty)) return { quantity: qty, unit: null };
   }
 
-  if (quantity === null || !Number.isFinite(quantity)) {
-    return null;
-  }
-  return { quantity, unit: matchedUnit };
+  return null;
 }
 
 /**
  * Score an intent by counting how many trigger keywords appear in the text.
  */
+const EDIT_ACTION_RE =
+  /(?:edit|update|modify|change)\b|एडिट|बदलो|बदल|अपडेट|संपादित|ସଂଶୋଧନ|ବଦଳ|सुधारणा|संशोधन/;
+
 function scoreIntent(intent, normalized, language) {
   const triggers = TRIGGERS[intent] || {};
   const langTable = triggers[language] || triggers.en || [];
@@ -369,11 +503,37 @@ export function parseIntent(text, lang) {
     return { intent: INTENTS.UNKNOWN, entities: {}, lang: language, confidence: "low" };
   }
 
-  // Score all intents; take the best.
+  // Score all intents, taking the best. Iteration order is a deliberate
+  // priority so a tie can never hijack an intent: DELETE is checked before
+  // CREATE (so "delete listing" is never swallowed by CREATE's "list" family)
+  // and CHECK_MANDI before CREATE (so "tomato price" stays a market lookup).
+  const PRIORITY = [
+    INTENTS.DELETE_PRODUCE,
+    INTENTS.CHECK_MANDI_PRICE,
+    INTENTS.CREATE_PRODUCE_LISTING,
+    INTENTS.VIEW_MY_PRODUCE,
+    INTENTS.VIEW_ORDERS,
+    INTENTS.ORDER_DETAILS,
+    INTENTS.BOOK_VEHICLE,
+    INTENTS.SEARCH_CROPS,
+    INTENTS.UPDATE_PRODUCE,
+    INTENTS.UPDATE_PROFILE,
+    INTENTS.CHECK_DELIVERY_STATUS,
+    INTENTS.NEARBY_REQUIREMENTS,
+    INTENTS.SEND_OFFER,
+    INTENTS.MY_SENT_OFFERS,
+    INTENTS.FORWARD_CONTRACTS,
+    INTENTS.PAYMENTS,
+    INTENTS.VIEW_PROFILE,
+    INTENTS.LOGISTICS,
+    INTENTS.RUN_QUALITY_INSPECTION,
+    INTENTS.MANDI_FORECAST,
+    INTENTS.ASK_HELP,
+    INTENTS.GET_OTP,
+  ];
   let bestIntent = INTENTS.UNKNOWN;
   let bestScore = 0;
-  for (const intent of Object.values(INTENTS)) {
-    if (intent === INTENTS.UNKNOWN) continue;
+  for (const intent of PRIORITY) {
     const score = scoreIntent(intent, normalized, language);
     if (score > bestScore) {
       bestScore = score;
@@ -381,20 +541,68 @@ export function parseIntent(text, lang) {
     }
   }
 
+  // Edit-context override: an explicit edit keyword must win over the bare
+  // mandi keywords ("price", "rate"), so "update wheat price to 2600" edits
+  // the listing instead of being read as a market lookup.
+  if (
+    bestScore > 0 &&
+    bestIntent === INTENTS.CHECK_MANDI_PRICE &&
+    EDIT_ACTION_RE.test(normalized)
+  ) {
+    bestIntent = INTENTS.UPDATE_PRODUCE;
+  }
+
   if (bestScore === 0) {
-    // If only a crop name was spoken without trigger words (e.g. "Wheat" during a follow-up),
-    // AND the utterance is short (essentially just the crop), treat it as a mandi price query.
+    // No trigger keyword matched. Use real-entitity heuristics before giving up:
+    const crop = extractCrop(normalized);
+    const qtyObj = extractQuantity(normalized);
     const words = normalized.split(/\s+/).filter(Boolean);
-    const standaloneCrop = extractCrop(normalized);
-    if (standaloneCrop && words.length <= 3) {
+
+    // "edit/update/change + crop" -> UPDATE_PRODUCE (edit an existing listing),
+    // so the universal parser can never misroute it as a marketplace search.
+    if (crop && EDIT_ACTION_RE.test(normalized)) {
       return {
-        intent: INTENTS.CHECK_MANDI_PRICE,
-        entities: { cropName: standaloneCrop },
+        intent: INTENTS.UPDATE_PRODUCE,
+        entities: { cropName: crop },
         lang: language,
         confidence: "medium",
       };
     }
-    bestIntent = INTENTS.UNKNOWN;
+
+    // "order details" style phrases that use synonyms not in the trigger table.
+    if (/(?:details|info|विवरण|डिटेल|जानकारी|ବିବରଣୀ|तपशील|माहिती)/.test(normalized) && /(?:order|ord[\s-]?\d|ऑर्डर|ଅର୍ଡର)/.test(normalized)) {
+      const he = {};
+      const idMatch = normalized.match(/\b(?:ord[\s-]*\d+[a-z0-9-]*|order[\s-]*(?:no\.?|#)?[\s-]*\d+)\b/i);
+      if (idMatch) {
+        const raw = idMatch[0].replace(/[\s:]/g, "-");
+        he.orderId = /^ord\b/i.test(raw) ? raw.toUpperCase() : `ORDER-${raw.replace(/^order[\s-]*(?:no\.?|#)?[\s-]*/i, "")}`;
+      }
+      const idxMatch = normalized.match(/\border\s*(?:number|no\.?|#)?\s*(\d+)\b/i);
+      if (idxMatch) he.orderIndex = parseInt(idxMatch[1], 10) - 1;
+      return {
+        intent: INTENTS.ORDER_DETAILS,
+        entities: he,
+        lang: language,
+        confidence: "medium",
+      };
+    }
+
+    // "500 kg onion" / "I have 5 quintals of wheat" -> listing intent.
+    // A spoken quantity always signals intent to list/sell, never a market lookup.
+    if (crop && qtyObj && qtyObj.quantity) {
+      bestIntent = INTENTS.CREATE_PRODUCE_LISTING;
+    } else if (qtyObj && qtyObj.quantity && words.length <= 6 && !crop) {
+      bestIntent = INTENTS.CREATE_PRODUCE_LISTING;
+    } else if (crop && words.length <= 3) {
+      // A short bare crop name ("Wheat", "प्याज") is a mandi price query.
+      return {
+        intent: INTENTS.CHECK_MANDI_PRICE,
+        entities: { cropName: crop },
+        lang: language,
+        confidence: "medium",
+      };
+    }
+    bestIntent = bestIntent || INTENTS.UNKNOWN;
   }
 
   // Extract entities
@@ -402,6 +610,23 @@ export function parseIntent(text, lang) {
   if (bestIntent === INTENTS.CHECK_MANDI_PRICE || bestIntent === INTENTS.CREATE_PRODUCE_LISTING) {
     const crop = extractCrop(normalized);
     if (crop) entities.cropName = crop;
+  }
+
+  if (bestIntent === INTENTS.VIEW_ORDERS) {
+    if (
+      normalized.includes("pending") ||
+      normalized.includes("लंबित") ||
+      normalized.includes("पेंडिंग") ||
+      normalized.includes("बाकी")
+    ) {
+      entities.filter = "pending";
+      entities.status = "pending";
+    }
+  }
+
+  if (bestIntent === INTENTS.SEARCH_CROPS) {
+    const crop = extractCrop(normalized);
+    if (crop) entities.crop = crop;
   }
 
   if (bestIntent === INTENTS.CREATE_PRODUCE_LISTING) {
@@ -424,6 +649,48 @@ export function parseIntent(text, lang) {
       entities.quantity = qty.quantity;
       if (qty.unit) entities.unit = qty.unit;
     }
+  }
+
+  if (bestIntent === INTENTS.DELETE_PRODUCE) {
+    const crop = extractCrop(normalized);
+    if (crop) entities.cropName = crop;
+  }
+
+  if (bestIntent === INTENTS.UPDATE_PRODUCE) {
+    const crop = extractCrop(normalized);
+    if (crop) entities.cropName = crop;
+
+    const qty = extractQuantity(normalized);
+    const hasUnitWord = Boolean(qty && qty.unit);
+    const hasQuantityWord = /(?:quantity|मात्रा|परिमाण|प्रमाण)/i.test(normalized);
+    const price = extractPrice(normalized);
+
+    if (qty && qty.quantity) {
+      if (hasUnitWord || hasQuantityWord) {
+        // "100 kg", "quantity 3000" -> the quantity is changing.
+        entities.quantity = qty.quantity;
+        if (qty.unit) entities.unit = qty.unit;
+      } else if (price === null) {
+        // Bare number in an edit context with no unit and no price marker
+        // ("update the listing to 3000") almost always means the new price.
+        entities.expectedPrice = qty.quantity;
+      }
+    }
+    const extractedPrice = extractPrice(normalized);
+    if (extractedPrice !== null) entities.expectedPrice = extractedPrice;
+  }
+
+  if (bestIntent === INTENTS.ORDER_DETAILS) {
+    // Optional explicit order reference ("ORD-102", "ord 102", "order no 2").
+    // A token must contain a digit so the frame phrase "order details" itself
+    // is never misread as an id.
+    const idMatch = normalized.match(/\b(?:ord[\s-]*\d+[a-z0-9-]*|order[\s-]*(?:no\.?|#)?[\s-]*\d+)\b/i);
+    if (idMatch) {
+      const raw = idMatch[0].replace(/[\s:]/g, "-");
+      entities.orderId = /^ord\b/i.test(raw) ? raw.toUpperCase() : `ORDER-${raw.replace(/^order[\s-]*(?:no\.?|#)?[\s-]*/i, "")}`;
+    }
+    const idxMatch = normalized.match(/\border\s*(?:number|no\.?|#)?\s*(\d+)\b/i);
+    if (idxMatch) entities.orderIndex = parseInt(idxMatch[1], 10) - 1;
   }
 
   return {

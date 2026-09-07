@@ -1,6 +1,11 @@
 import mongoose from "mongoose";
 import bcrypt from "bcryptjs";
 
+// bcrypt cost factor. 10 is the standard, recommended balance between brute-force
+// resistance and login latency (≈50-100ms with bcryptjs). Deliberately kept here
+// as a single constant so it is never bumped by mistake and can be asserted in tests.
+export const BCRYPT_ROUNDS = 10;
+
 // A single account can act in multiple capacities on the platform.
 export const ROLES = ["farmer", "wholesaler", "retailer", "logistics"];
 
@@ -163,13 +168,12 @@ const userSchema = new mongoose.Schema(
     mobile: {
       type: String,
       required: [true, "Mobile number is required"],
-      unique: true,
+      unique: true, // unique index → WHERE mobile = ? lookups are indexed and duplicate signup throws a duplicate-key error
       trim: true,
       validate: {
         validator: mobileValidator,
         message: "Please enter a valid 10-digit mobile number",
       },
-      index: true,
     },
     location: {
       type: String,
@@ -241,6 +245,11 @@ const userSchema = new mongoose.Schema(
       required: true,
       select: false,
     },
+    isDemo: {
+      type: Boolean,
+      default: false,
+      index: true,
+    },
   },
   {
     timestamps: true,
@@ -259,8 +268,10 @@ userSchema.pre("save", async function (next) {
   if (!this.isModified("passwordHash")) return next();
   const raw = this.passwordHash;
   if (!raw || typeof raw !== "string") return next();
+  // Prevent double-hashing if passwordHash is already a bcrypt hash
+  if (raw.startsWith("$2a$") || raw.startsWith("$2b$")) return next();
   try {
-    const salt = await bcrypt.genSalt(10);
+    const salt = await bcrypt.genSalt(BCRYPT_ROUNDS);
     this.passwordHash = await bcrypt.hash(raw, salt);
     return next();
   } catch (err) {
@@ -353,4 +364,4 @@ userSchema.methods.toSafeJSON = function (activeRole) {
   };
 };
 
-export default mongoose.model("User", userSchema);
+export default mongoose.models.User || mongoose.model("User", userSchema);

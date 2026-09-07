@@ -73,3 +73,11 @@ export function resetPassword(payload) {
 export function getDashboard(role) {
   return request(`/${role}`);
 }
+
+export function updateProfile(payload) {
+  return request("/auth/profile", { method: "PATCH", body: payload });
+}
+
+export function getProfile() {
+  return request("/auth/me");
+}

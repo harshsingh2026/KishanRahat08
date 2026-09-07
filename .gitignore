@@ -4,6 +4,11 @@
 __pycache__/
 *.pyc
 
+# Python env + auto-downloaded ML artifacts (created on first request by
+# server/src/utils/quality_setup.py, not committed)
+server/ml_env/
+server/ml/
+
 # Test uploads
 server/test/last_uploaded_crop.jpg# Dependencies
 node_modules/

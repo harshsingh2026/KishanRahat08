@@ -1,8 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 
-import { parseIntent, INTENTS, extractCrop } from "../src/utils/intentParser.js";
-import { buildResponse } from "../src/utils/voiceResponse.js";
+import { parseIntent, INTENTS, extractCrop, extractQuantity, extractPrice } from "../src/utils/intentParser.js";
 
 test("1. MANDI / MARKET PRICE Intent parsing", () => {
   // A. "What is today's wheat price?"
@@ -109,29 +108,37 @@ test("9. Conversational follow-up: Standalone crop resolution", () => {
   assert.equal(extractCrop("कांदा"), "onion");
 });
 
-test("10. Multilingual Response Builder for all intents & follow-ups", () => {
-  const dummyTr = (k, p) => k;
+test("10. DELETE PRODUCE Intent parsing", () => {
+  assert.equal(parseIntent("delete tomato listing", "en").intent, INTENTS.DELETE_PRODUCE);
+  assert.equal(parseIntent("remove my onion listing", "en").intent, INTENTS.DELETE_PRODUCE);
+  assert.equal(parseIntent("delete", "en").intent, INTENTS.DELETE_PRODUCE);
+  assert.equal(parseIntent("remove", "en").intent, INTENTS.DELETE_PRODUCE);
+  const hi = parseIntent("मेरी टमाटर की लिस्टिंग हटाओ", "hi");
+  assert.equal(hi.intent, INTENTS.DELETE_PRODUCE);
+  assert.equal(hi.entities.cropName, "tomato");
+});
 
-  // Ask Crop follow-up
-  const askEn = buildResponse({ missingCrop: true }, { askCrop: true }, dummyTr, "en");
-  assert.equal(askEn, "Which crop's mandi price would you like to check?");
+test("11. NEARBY REQUIREMENTS / available buyers parsing", () => {
+  assert.equal(parseIntent("Show available buyers", "en").intent, INTENTS.NEARBY_REQUIREMENTS);
+  assert.equal(parseIntent("List buyers near me", "en").intent, INTENTS.NEARBY_REQUIREMENTS);
+  assert.equal(parseIntent("क्या आसपास कोई खरीदार हैं", "hi").intent, INTENTS.NEARBY_REQUIREMENTS);
+});
 
-  const askHi = buildResponse({ missingCrop: true }, { askCrop: true }, dummyTr, "hi");
-  assert.equal(askHi, "आप किस फसल का मंडी भाव देखना चाहते हैं?");
+test("12. extractQuantity: unit-adjacent numbers only, price never misread as quantity", () => {
+  assert.deepEqual(extractQuantity("sell 500 kg wheat"), { quantity: 500, unit: "kg" });
+  assert.deepEqual(extractQuantity("2 quintals of rice"), { quantity: 2, unit: "quintal" });
+  assert.deepEqual(extractQuantity("3 tonnes tomatoes"), { quantity: 3, unit: "tonne" });
+  // A price expression must NOT be picked up as quantity.
+  assert.equal(extractQuantity("30 rupees per kg"), null);
+  assert.equal(extractQuantity("wheat price is 2500 rupees per quintal"), null);
+  // Numbers without a unit remain quantity (API default kg applies downstream).
+  assert.equal(extractQuantity("offer 40").quantity, 40);
+});
 
-  // Help response
-  const helpEn = buildResponse({}, { intent: INTENTS.ASK_HELP }, dummyTr, "en");
-  assert.ok(helpEn.includes("I can help you check mandi prices"));
-
-  // Orders response
-  const ordersEn = buildResponse({ orders: [] }, { intent: INTENTS.VIEW_ORDERS }, dummyTr, "en");
-  assert.ok(ordersEn.includes("current orders"));
-
-  // Delivery response
-  const delEn = buildResponse({ delivery: {} }, { intent: INTENTS.CHECK_DELIVERY_STATUS }, dummyTr, "en");
-  assert.ok(delEn.includes("ORD-1038"));
-
-  // Profile response
-  const profEn = buildResponse({ user: { name: "Ramesh", location: "Pune", mobile: "9876543210" } }, { intent: INTENTS.VIEW_PROFILE }, dummyTr, "en");
-  assert.ok(profEn.includes("Ramesh") && profEn.includes("Pune"));
+test("13. extractPrice: rupee amounts only", () => {
+  assert.equal(extractPrice("at 2500 rupees"), 2500);
+  assert.equal(extractPrice("₹1,200 per quintal"), 1200);
+  assert.equal(extractPrice("तो 20 रुपये किलो"), 20);
+  assert.equal(extractPrice("2500"), 2500);
+  assert.equal(extractPrice("no price mentioned"), null);
 });

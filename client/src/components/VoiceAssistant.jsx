@@ -1,39 +1,55 @@
 import { useEffect, useRef, useState, useCallback } from "react";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useLocation } from "react-router-dom";
 import { useLanguage } from "../context/LanguageContext.jsx";
-import { VoiceAgentSession } from "../utils/voiceAgentEngine.js";
+import { useVoiceContext } from "../context/VoiceActionContext.jsx";
+import { VoiceAgentSession, shouldDropUtterance } from "../utils/voiceAgentEngine.js";
 import { stopSpeaking, say, isSpeechSupported } from "../utils/voiceSynthesis.js";
+import { getSpeechLocale } from "../utils/languageDetector.js";
 
 const RECOGNITION_LANG = {
-  hi: "hi-IN",
   en: "en-IN",
+  hi: "hi-IN",
+  hinglish: "hi-IN",
   or: "or-IN",
+  bn: "bn-IN",
   mr: "mr-IN",
-};
-
-const GREETING_PROMPTS = {
-  en: "How can I help you today? Please speak your command.",
-  hi: "नमस्ते! मैं आपकी क्या सहायता कर सकता हूँ? कृपया अपनी फसल या प्रश्न बोलें।",
-  or: "ନମସ୍କାର, ମୁଁ ଆପଣଙ୍କୁ କିପରି ସାହାଯ୍ୟ କରିପାରିବି? ଦୟାକରି କୁହନ୍ତୁ।",
-  mr: "नमस्कार, मी तुम्हाला कशी मदत करू शकतो? कृपया आपला प्रश्न विचारा.",
+  ta: "ta-IN",
+  te: "te-IN",
+  gu: "gu-IN",
+  pa: "pa-IN",
+  kn: "kn-IN",
+  ml: "ml-IN",
 };
 
 const VOICE_LANGS = [
   { code: "en", label: "English" },
   { code: "hi", label: "हिन्दी (Hindi)" },
+  { code: "hinglish", label: "Hinglish" },
   { code: "or", label: "ଓଡ଼ିଆ (Odia)" },
+  { code: "bn", label: "বাংলা (Bengali)" },
   { code: "mr", label: "मराठी (Marathi)" },
+  { code: "ta", label: "தமிழ் (Tamil)" },
+  { code: "te", label: "తెలుగు (Telugu)" },
+  { code: "gu", label: "ગુજરાતી (Gujarati)" },
+  { code: "pa", label: "ਪੰਜਾਬੀ (Punjabi)" },
+  { code: "kn", label: "ಕನ್ನಡ (Kannada)" },
+  { code: "ml", label: "മലയാളം (Malayalam)" },
 ];
 
-export default function VoiceAssistant({ onTranscript }) {
-  const { t, language } = useLanguage();
+export default function VoiceAssistant({ onTranscript, floating = true }) {
+  const { language } = useLanguage();
+  const voiceContext = useVoiceContext();
   const navigate = useNavigate();
+  const location = useLocation();
+
   const recognitionRef = useRef(null);
-  const voiceLangRef = useRef("hi");
+  const voiceLangRef = useRef(language || "hi");
   const sessionRef = useRef(new VoiceAgentSession(language || "hi"));
-  
+
+  const [isOpen, setIsOpen] = useState(!floating);
   const [supported, setSupported] = useState(true);
   const [voiceLang, setVoiceLang] = useState(language || "hi");
+  const [detectedLangDisplay, setDetectedLangDisplay] = useState(language || "hi");
   const [state, setState] = useState("ready"); // ready | speaking_prompt | listening | processing | error
   const [errorMessage, setErrorMessage] = useState("");
   const [transcript, setTranscript] = useState("");
@@ -44,6 +60,15 @@ export default function VoiceAssistant({ onTranscript }) {
 
   const synthSupportedRef = useRef(isSpeechSupported());
   const chatEndRef = useRef(null);
+  const isProcessingRef = useRef(false);
+  const lastProcessedRef = useRef({ text: "", time: 0 });
+
+  // Sync app-wide language
+  useEffect(() => {
+    if (language && RECOGNITION_LANG[language]) {
+      setVoiceLang(language);
+    }
+  }, [language]);
 
   // Sync language with session
   useEffect(() => {
@@ -54,12 +79,50 @@ export default function VoiceAssistant({ onTranscript }) {
     }
   }, [voiceLang]);
 
+  // Keep VoiceActionContext in sync with the session engine
+  useEffect(() => {
+    if (voiceContext) {
+      sessionRef.current.setContext({
+        currentRoute: voiceContext.currentRoute,
+        currentSection: voiceContext.currentSection,
+        currentPage: voiceContext.currentPage,
+        currentSelection: voiceContext.currentSelection,
+        currentFilters: voiceContext.currentFilters,
+        availableItems: voiceContext.availableItems,
+        sectionActions: voiceContext.sectionActions,
+        navigate: voiceContext.navigate,
+      });
+    }
+  }, [
+    voiceContext?.currentRoute,
+    voiceContext?.currentSection,
+    voiceContext?.currentPage,
+    voiceContext?.currentSelection,
+    voiceContext?.currentFilters,
+    voiceContext?.availableItems,
+    voiceContext?.sectionActions,
+    voiceContext?.navigate,
+  ]);
+
   // Scroll to bottom of chat history when updated
   useEffect(() => {
     if (chatEndRef.current) {
       chatEndRef.current.scrollIntoView({ behavior: "smooth" });
     }
   }, [history]);
+
+  // Listen for openVoiceAssistant external trigger
+  useEffect(() => {
+    const handleOpen = () => {
+      setIsOpen(true);
+      setTimeout(() => {
+        const btn = document.getElementById("btn-voice-mic-main");
+        if (btn) btn.click();
+      }, 200);
+    };
+    window.addEventListener("openVoiceAssistant", handleOpen);
+    return () => window.removeEventListener("openVoiceAssistant", handleOpen);
+  }, []);
 
   // Cleanup on unmount
   useEffect(() => {
@@ -76,6 +139,21 @@ export default function VoiceAssistant({ onTranscript }) {
     };
   }, []);
 
+  function isSecureContextOrLocal() {
+    if (typeof window === "undefined") return false;
+    if (window.isSecureContext) return true;
+    if (window.location.protocol === "https:" || window.location.protocol === "file:") return true;
+    const host = (window.location.hostname || "").toLowerCase();
+    return (
+      host === "localhost" ||
+      host === "127.0.0.1" ||
+      host === "0.0.0.0" ||
+      host === "[::1]" ||
+      host === "::1" ||
+      host.endsWith(".localhost")
+    );
+  }
+
   const navigateToSection = (sectionId) => {
     if (!sectionId) return;
     try {
@@ -85,16 +163,27 @@ export default function VoiceAssistant({ onTranscript }) {
   };
 
   const getRecognition = useCallback(() => {
-    if (recognitionRef.current) return recognitionRef.current;
     const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
     if (!SR) {
       setSupported(false);
       return null;
     }
+
+    if (recognitionRef.current) {
+      try {
+        recognitionRef.current.onstart = null;
+        recognitionRef.current.onend = null;
+        recognitionRef.current.onerror = null;
+        recognitionRef.current.onresult = null;
+        recognitionRef.current.abort();
+      } catch (_) {}
+    }
+
     const rec = new SR();
     rec.continuous = false;
     rec.interimResults = true;
-    rec.lang = RECOGNITION_LANG[voiceLangRef.current] || "hi-IN";
+    rec.maxAlternatives = 1;
+    rec.lang = getSpeechLocale(voiceLangRef.current);
 
     rec.onstart = () => {
       setState("listening");
@@ -106,18 +195,32 @@ export default function VoiceAssistant({ onTranscript }) {
     };
 
     rec.onerror = (event) => {
+      console.warn("SpeechRecognition error:", event.error);
       if (event.error === "no-speech") {
         setState("error");
-        setErrorMessage("No speech detected. Tap Try Again or type your question.");
+        setErrorMessage("No speech detected. Tap the mic to speak or type your command.");
         return;
       }
       if (event.error === "not-allowed" || event.error === "service-not-allowed") {
         setState("error");
-        setErrorMessage("Microphone permission denied.");
+        if (!isSecureContextOrLocal()) {
+          setErrorMessage(
+            "Microphone requires a secure connection (HTTPS) or localhost. Please open http://localhost:5175/ in your browser or use the text box."
+          );
+        } else {
+          setErrorMessage(
+            "Microphone permission was denied. Please allow microphone access in your browser address bar and tap the mic again."
+          );
+        }
         return;
       }
       if (event.error === "aborted") {
         setState("ready");
+        return;
+      }
+      if (event.error === "network") {
+        setState("error");
+        setErrorMessage("Speech recognition network error. Please check your connection or use the text box below.");
         return;
       }
       setState("error");
@@ -136,7 +239,7 @@ export default function VoiceAssistant({ onTranscript }) {
         const text = final.trim();
         setTranscript(text);
         if (onTranscript) onTranscript(text);
-        handleUserSpeech(text);
+        handleUserSpeech(text, true);
       } else if (interim) {
         setTranscript(interim);
       }
@@ -147,6 +250,7 @@ export default function VoiceAssistant({ onTranscript }) {
   }, [onTranscript]);
 
   const startListening = useCallback(() => {
+    stopSpeaking();
     const rec = getRecognition();
     if (!rec) return;
 
@@ -154,218 +258,542 @@ export default function VoiceAssistant({ onTranscript }) {
     setTranscript("");
     setErrorMessage("");
 
-    try { rec.abort(); } catch (_) {}
     try {
-      rec.lang = RECOGNITION_LANG[voiceLangRef.current] || "hi-IN";
       rec.start();
     } catch (err) {
-      setTimeout(() => {
-        try { rec.start(); } catch (e) {
-          setState("error");
-          setErrorMessage("Could not start microphone.");
-        }
-      }, 100);
+      console.warn("rec.start error:", err);
+      if (err.name !== "InvalidStateError") {
+        setState("error");
+        setErrorMessage("Could not start microphone. Please tap the mic button again.");
+      }
     }
   }, [getRecognition]);
 
-  const handleMicClick = () => {
+  const handleMicClick = async () => {
     if (state === "listening" || state === "speaking_prompt") {
       stopSpeaking();
       if (recognitionRef.current) {
-        try { recognitionRef.current.abort(); } catch (_) {}
+        try {
+          recognitionRef.current.abort();
+        } catch (_) {}
       }
       setState("ready");
       return;
     }
 
-    const promptText = GREETING_PROMPTS[voiceLang] || GREETING_PROMPTS.en;
-    setState("speaking_prompt");
     setErrorMessage("");
 
-    if (synthSupportedRef.current) {
-      say(promptText, voiceLang, {
-        onend: () => startListening(),
-        onerror: () => startListening(),
-      });
-    } else {
-      startListening();
+    if (!isSecureContextOrLocal()) {
+      setState("error");
+      setErrorMessage(
+        "Microphone requires a secure connection (HTTPS) or localhost. Please open http://localhost:5175/ in your browser or use the text box below."
+      );
+      return;
     }
+
+    const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if (!SR && !navigator.mediaDevices?.getUserMedia) {
+      setState("error");
+      setErrorMessage("Speech recognition is not supported in this browser. Please use Chrome/Edge or the text box below.");
+      return;
+    }
+
+    if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
+      try {
+        const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+        stream.getTracks().forEach((track) => track.stop());
+      } catch (err) {
+        console.warn("getUserMedia error:", err.name, err.message);
+        if (err.name === "NotAllowedError" || err.name === "PermissionDeniedError") {
+          setState("error");
+          setErrorMessage("Microphone permission denied. Allow mic access in your browser bar and tap again.");
+          return;
+        }
+      }
+    }
+
+    startListening();
   };
 
-  const handleUserSpeech = async (text) => {
+  const handleUserSpeech = async (text, fromVoice = false) => {
     if (!text || !text.trim()) return;
+    const clean = text.trim();
+
+    const now = Date.now();
+    if (
+      isProcessingRef.current ||
+      shouldDropUtterance({
+        fromVoice,
+        text: clean,
+        lastText: lastProcessedRef.current.text,
+        time: lastProcessedRef.current.time,
+        now,
+      })
+    ) {
+      return;
+    }
+
+    isProcessingRef.current = true;
+    lastProcessedRef.current = { text: clean, time: now };
     setState("processing");
 
-    const session = sessionRef.current;
-    const res = await session.processInput(text, voiceLangRef.current);
+    try {
+      const session = sessionRef.current;
+      const res = await session.processInput(clean, voiceLangRef.current);
 
-    setHistory([...session.transcriptHistory]);
-    setActiveSlots({ ...session.slots });
-    setAgentState(session.state);
+      setHistory([...session.transcriptHistory]);
+      setActiveSlots({ ...session.slots });
+      setAgentState(session.state);
 
-    if (res.uiAction?.navigate) {
-      navigate(res.uiAction.navigate);
-    }
+      if (res.uiAction) {
+        // Execute universal action against global context
+        if (voiceContext?.executeUniversalAction && res.uiAction.universalAction) {
+          voiceContext.executeUniversalAction(res.uiAction.universalAction);
+        }
 
-    if (res.uiAction?.scrollSection) {
-      navigateToSection(res.uiAction.scrollSection);
-    }
+        if (res.uiAction.feature) {
+          window.dispatchEvent(new CustomEvent("openFarmerFeature", { detail: { feature: res.uiAction.feature } }));
+        }
 
-    if (res.prompt) {
-      setState("speaking_prompt");
-      if (synthSupportedRef.current) {
-        say(res.prompt, voiceLangRef.current, {
-          onend: () => {
-            if (res.shouldListen) {
-              startListening();
-            } else {
-              setState("ready");
-            }
-          },
-          onerror: () => {
-            if (res.shouldListen) startListening();
-            else setState("ready");
-          },
-        });
-      } else {
-        if (res.shouldListen) startListening();
-        else setState("ready");
+        if (res.uiAction.navigate) {
+          const currentPath = (location?.pathname || "/").replace(/\/+$/, "") || "/";
+          const targetPath = res.uiAction.navigate.split("#")[0].split("?")[0].replace(/\/+$/, "") || "/";
+          const isDashboardHashNav = res.uiAction.navigate.startsWith("/farmer/dashboard#");
+
+          if (!isDashboardHashNav && currentPath !== targetPath) {
+            navigate(res.uiAction.navigate);
+          }
+        }
+
+        if (res.uiAction.scrollSection) {
+          navigateToSection(res.uiAction.scrollSection);
+        }
       }
-    } else {
-      setState("ready");
+
+      if (res.prompt) {
+        setState("speaking_prompt");
+        if (synthSupportedRef.current) {
+          say(res.prompt, voiceLangRef.current, {
+            onend: () => {
+              if (fromVoice && res.shouldListen) {
+                startListening();
+              } else {
+                setState("ready");
+              }
+            },
+            onerror: () => {
+              if (fromVoice && res.shouldListen) startListening();
+              else setState("ready");
+            },
+          });
+        } else {
+          if (fromVoice && res.shouldListen) startListening();
+          else setState("ready");
+        }
+      } else {
+        setState("ready");
+      }
+    } catch (err) {
+      console.error("Voice processing error:", err);
+      setState("error");
+      setErrorMessage("Could not process voice command. Please try again.");
+    } finally {
+      isProcessingRef.current = false;
+      setTranscript("");
     }
   };
 
   const handleManualSubmit = (e) => {
     e.preventDefault();
     if (!manualText.trim()) return;
-    const text = manualText.trim();
+    const txt = manualText.trim();
     setManualText("");
-    setTranscript(text);
-    handleUserSpeech(text);
+    handleUserSpeech(txt, false);
   };
 
-  const resetAgent = () => {
+  const handleQuickChip = (commandText) => {
+    handleUserSpeech(commandText, false);
+  };
+
+  const handleReset = () => {
     stopSpeaking();
     sessionRef.current.reset();
     setHistory([]);
     setActiveSlots({});
     setAgentState("idle");
     setState("ready");
+    setErrorMessage("");
+    setTranscript("");
   };
 
-  if (!supported) {
-    return (
-      <section className="dash-section">
-        <div className="dash-section-head">
-          <span className="dash-section-icon" aria-hidden="true">🎙️</span>
-          <h2>Action Voice Agent</h2>
-        </div>
-        <div className="voice-card">
-          <p className="card-desc">Speech recognition not supported in this browser.</p>
-        </div>
-      </section>
-    );
-  }
-
-  const isListening = state === "listening";
-  const isSpeaking = state === "speaking_prompt";
-  const isProcessing = state === "processing";
-
   return (
-    <section className="dash-section">
-      <div className="dash-section-head">
-        <span className="dash-section-icon" aria-hidden="true">🤖</span>
-        <h2>Action-Driven Voice Agent</h2>
-        {history.length > 0 && (
-          <button type="button" className="btn btn-outline" onClick={resetAgent} style={{ marginLeft: "auto", fontSize: "12px", padding: "4px 10px" }}>
-            🔄 Reset Conversation
-          </button>
-        )}
-      </div>
+    <div
+      className={`voice-assistant-container ${floating ? "voice-assistant-floating" : "voice-assistant-inline"}`}
+      style={
+        floating
+          ? {
+              position: "fixed",
+              bottom: "24px",
+              right: "24px",
+              zIndex: 9999,
+              fontFamily: "system-ui, -apple-system, sans-serif",
+            }
+          : {}
+      }
+    >
+      {/* Floating Action Trigger Button */}
+      {floating && !isOpen && (
+        <button
+          type="button"
+          id="btn-open-voice-agent"
+          onClick={() => {
+            setIsOpen(true);
+            setTimeout(() => handleMicClick(), 150);
+          }}
+          style={{
+            width: "60px",
+            height: "60px",
+            borderRadius: "50%",
+            background: state === "listening" ? "#ef4444" : "linear-gradient(135deg, #16a34a, #15803d)",
+            color: "#ffffff",
+            border: "none",
+            boxShadow: "0 8px 24px rgba(22, 163, 74, 0.4)",
+            cursor: "pointer",
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "center",
+            fontSize: "26px",
+            transition: "all 0.25s ease",
+            animation: state === "listening" ? "pulse 1.5s infinite" : "none",
+          }}
+          title="KisanRahat Multilingual Voice Assistant (Tap to Speak)"
+        >
+          {state === "listening" ? "🎙️" : "🎤"}
+        </button>
+      )}
 
-      <div className="voice-card">
-        {/* Language selector & mic control header */}
-        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", width: "100%", gap: "12px", marginBottom: "12px" }}>
-          <label className="field voice-field" style={{ flex: 1, margin: 0 }}>
-            <span className="field-label" style={{ fontSize: "12px" }}>Language / भाषा</span>
-            <select
-              className="field-input"
-              value={voiceLang}
-              onChange={(e) => setVoiceLang(e.target.value)}
-              disabled={isListening || isSpeaking || isProcessing}
-            >
-              {VOICE_LANGS.map((lang) => (
-                <option key={lang.code} value={lang.code}>{lang.label}</option>
-              ))}
-            </select>
-          </label>
-
-          <button
-            type="button"
-            className={`voice-mic${isListening ? " is-listening" : ""}${isSpeaking ? " is-speaking" : ""}`}
-            onClick={handleMicClick}
-            style={{ width: "54px", height: "54px", fontSize: "24px", flexShrink: 0 }}
+      {/* Floating or Embedded Card Window */}
+      {(isOpen || !floating) && (
+        <div
+          className="voice-assistant-card"
+          style={{
+            width: floating ? "380px" : "100%",
+            maxWidth: "100%",
+            maxHeight: floating ? "560px" : "auto",
+            display: "flex",
+            flexDirection: "column",
+            background: "#ffffff",
+            borderRadius: "16px",
+            boxShadow: floating ? "0 12px 40px rgba(0, 0, 0, 0.2)" : "0 4px 16px rgba(0, 0, 0, 0.08)",
+            border: "1.5px solid #e2e8f0",
+            overflow: "hidden",
+          }}
+        >
+          {/* Header */}
+          <div
+            style={{
+              padding: "12px 16px",
+              background: "linear-gradient(135deg, #166534 0%, #15803d 100%)",
+              color: "#ffffff",
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "space-between",
+            }}
           >
-            {isListening ? "🔴" : isSpeaking ? "🔊" : "🎙️"}
-          </button>
-        </div>
+            <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
+              <span style={{ fontSize: "20px" }}>🎤</span>
+              <div>
+                <strong style={{ fontSize: "14px", display: "block" }}>KisanRahat Voice AI</strong>
+                <span style={{ fontSize: "11px", opacity: 0.9 }}>
+                  📍 {voiceContext?.currentSection ? voiceContext.currentSection.toUpperCase() : "GLOBAL"}
+                </span>
+              </div>
+            </div>
 
-        {/* Status bar */}
-        <div style={{ textAlign: "center", margin: "6px 0 14px 0" }}>
-          <span className={`voice-status${state === "error" ? " is-error" : ""}`}>
-            {state === "error" ? (errorMessage || "Mic Error")
-              : isSpeaking ? "🔊 Agent is speaking..."
-              : isListening ? "🔴 Listening... Speak now!"
-              : isProcessing ? "⏳ Agent processing action..."
-              : "🎙️ Tap mic or speak a command (e.g., 'Sell 50 kg wheat')"}
-          </span>
-        </div>
+            <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
+              {/* Language Selector */}
+              <select
+                id="voice-lang-select"
+                value={voiceLang}
+                onChange={(e) => setVoiceLang(e.target.value)}
+                style={{
+                  fontSize: "12px",
+                  padding: "4px 8px",
+                  borderRadius: "6px",
+                  border: "none",
+                  background: "rgba(255, 255, 255, 0.2)",
+                  color: "#ffffff",
+                  cursor: "pointer",
+                }}
+              >
+                {VOICE_LANGS.map((vl) => (
+                  <option key={vl.code} value={vl.code} style={{ color: "#1e293b", background: "#ffffff" }}>
+                    {vl.label}
+                  </option>
+                ))}
+              </select>
 
-        {/* Slot Progress Indicator when collecting slots */}
-        {agentState !== "idle" && Object.keys(activeSlots).length > 0 && (
-          <div style={{ background: "#e8f5e9", border: "1px dashed #43a047", padding: "8px 12px", borderRadius: "8px", width: "100%", marginBottom: "12px", fontSize: "13px" }}>
-            <strong style={{ color: "#2e7d32" }}>Collected Details:</strong>
-            <div style={{ display: "flex", gap: "10px", flexWrap: "wrap", marginTop: "4px" }}>
-              {activeSlots.cropName && <span>🌾 <strong>Crop:</strong> {activeSlots.cropName}</span>}
-              {activeSlots.quantity && <span>⚖️ <strong>Qty:</strong> {activeSlots.quantity} {activeSlots.unit}</span>}
-              {activeSlots.expectedPrice && <span>💰 <strong>Price:</strong> ₹{activeSlots.expectedPrice}</span>}
-              {activeSlots.harvestDate && <span>📅 <strong>Date:</strong> {activeSlots.harvestDate}</span>}
+              <button
+                type="button"
+                id="btn-voice-reset"
+                onClick={handleReset}
+                title="Reset Conversation"
+                style={{
+                  background: "transparent",
+                  border: "none",
+                  color: "#ffffff",
+                  cursor: "pointer",
+                  fontSize: "16px",
+                  padding: "4px",
+                }}
+              >
+                🔄
+              </button>
+
+              {floating && (
+                <button
+                  type="button"
+                  id="btn-close-voice-agent"
+                  onClick={() => setIsOpen(false)}
+                  title="Minimize"
+                  style={{
+                    background: "transparent",
+                    border: "none",
+                    color: "#ffffff",
+                    cursor: "pointer",
+                    fontSize: "16px",
+                    padding: "4px",
+                  }}
+                >
+                  ✕
+                </button>
+              )}
             </div>
           </div>
-        )}
 
-        {/* Conversation Transcript History */}
-        {history.length > 0 && (
-          <div style={{ background: "#f8f9fa", border: "1px solid #e0e0e0", borderRadius: "10px", padding: "12px", width: "100%", maxHeight: "260px", overflowY: "auto", display: "flex", flexDirection: "column", gap: "10px", marginBottom: "12px" }}>
-            {history.map((item, idx) => (
-              <div key={idx} style={{ alignSelf: item.sender === "user" ? "flex-end" : "flex-start", maxWidth: "82%", background: item.sender === "user" ? "#1b5e20" : "#ffffff", color: item.sender === "user" ? "#ffffff" : "#212121", padding: "8px 14px", borderRadius: item.sender === "user" ? "14px 14px 2px 14px" : "14px 14px 14px 2px", boxShadow: "0 1px 3px rgba(0,0,0,0.1)", fontSize: "14px", lineHeight: "1.4" }}>
-                <span style={{ fontWeight: "700", display: "block", fontSize: "11px", opacity: 0.8, marginBottom: "2px" }}>
-                  {item.sender === "user" ? "👨‍🌾 You" : "🤖 Voice Agent"}
+          {/* Quick Action Chips */}
+          <div
+            style={{
+              display: "flex",
+              gap: "6px",
+              padding: "8px 12px",
+              background: "#f8fafc",
+              borderBottom: "1px solid #e2e8f0",
+              overflowX: "auto",
+              whiteSpace: "nowrap",
+            }}
+          >
+            {[
+              { label: "🚚 Logistics", cmd: "Logistics kholo" },
+              { label: "🛒 Market", cmd: "Marketplace kholo" },
+              { label: "🌾 My Crops", cmd: "Meri fasal dikhao" },
+              { label: "📦 Orders", cmd: "Mere orders dikhao" },
+              { label: "🚛 Trucks", cmd: "Available vehicles dikhao" },
+              { label: "💰 Prices", cmd: "Tamatar mandi bhav" },
+            ].map((chip, idx) => (
+              <button
+                key={idx}
+                type="button"
+                className="btn-chip"
+                onClick={() => handleQuickChip(chip.cmd)}
+                style={{
+                  fontSize: "11px",
+                  padding: "4px 10px",
+                  borderRadius: "12px",
+                  background: "#ffffff",
+                  border: "1px solid #cbd5e1",
+                  color: "#334155",
+                  cursor: "pointer",
+                  fontWeight: 500,
+                  flexShrink: 0,
+                }}
+              >
+                {chip.label}
+              </button>
+            ))}
+          </div>
+
+          {/* Chat Transcript Window */}
+          <div
+            className="voice-chat-history"
+            style={{
+              flex: 1,
+              height: floating ? "260px" : "300px",
+              overflowY: "auto",
+              padding: "12px 14px",
+              display: "flex",
+              flexDirection: "column",
+              gap: "10px",
+              background: "#ffffff",
+            }}
+          >
+            {history.length === 0 && (
+              <div style={{ textAlign: "center", color: "#64748b", margin: "auto", padding: "16px 8px" }}>
+                <p style={{ margin: "0 0 6px 0", fontSize: "14px", fontWeight: 600, color: "#1e293b" }}>
+                  Speak or type in any language:
+                </p>
+                <span style={{ fontSize: "12px", display: "block", color: "#64748b" }}>
+                  • "Logistics kholo" / "Open logistics"
                 </span>
-                {item.text}
+                <span style={{ fontSize: "12px", display: "block", color: "#64748b" }}>
+                  • "Available vehicles dikhao aur truck select karo"
+                </span>
+                <span style={{ fontSize: "12px", display: "block", color: "#64748b" }}>
+                  • "Marketplace kholo" / "Meri fasal dikhao"
+                </span>
+              </div>
+            )}
+
+            {history.map((msg, index) => (
+              <div
+                key={index}
+                style={{
+                  alignSelf: msg.sender === "user" ? "flex-end" : "flex-start",
+                  maxWidth: "85%",
+                  padding: "8px 12px",
+                  borderRadius: msg.sender === "user" ? "14px 14px 2px 14px" : "14px 14px 14px 2px",
+                  background: msg.sender === "user" ? "#16a34a" : "#f1f5f9",
+                  color: msg.sender === "user" ? "#ffffff" : "#1e293b",
+                  fontSize: "13px",
+                  lineHeight: "1.4",
+                  boxShadow: "0 1px 3px rgba(0,0,0,0.05)",
+                }}
+              >
+                {msg.text}
               </div>
             ))}
             <div ref={chatEndRef} />
           </div>
-        )}
 
-        {/* Text Input Fallback */}
-        <form onSubmit={handleManualSubmit} style={{ display: "flex", gap: "8px", width: "100%" }}>
-          <input
-            type="text"
-            className="field-input"
-            value={manualText}
-            onChange={(e) => setManualText(e.target.value)}
-            placeholder="Type command or answer (e.g. 'Sell 50 kg wheat at 2500')..."
-            disabled={isProcessing}
-            style={{ flex: 1 }}
-          />
-          <button type="submit" className="btn btn-primary" disabled={isProcessing || !manualText.trim()}>
-            Send
-          </button>
-        </form>
-      </div>
-    </section>
+          {/* Status Message */}
+          {state !== "ready" && (
+            <div
+              style={{
+                padding: "6px 14px",
+                fontSize: "11px",
+                fontWeight: 600,
+                background:
+                  state === "listening"
+                    ? "#fee2e2"
+                    : state === "speaking_prompt"
+                    ? "#dcfce7"
+                    : state === "processing"
+                    ? "#e0f2fe"
+                    : "#fef3c7",
+                color:
+                  state === "listening"
+                    ? "#b91c1c"
+                    : state === "speaking_prompt"
+                    ? "#15803d"
+                    : state === "processing"
+                    ? "#0369a1"
+                    : "#b45309",
+                display: "flex",
+                alignItems: "center",
+                gap: "6px",
+              }}
+            >
+              <span>{state === "listening" ? "🔴" : state === "speaking_prompt" ? "🔊" : "⏳"}</span>
+              <span>
+                {state === "listening"
+                  ? "Listening... Speak in Hindi, English, Hinglish, Odia, Bengali..."
+                  : state === "speaking_prompt"
+                  ? "Speaking response..."
+                  : state === "processing"
+                  ? "Executing action..."
+                  : ""}
+              </span>
+            </div>
+          )}
+
+          {/* Error Message */}
+          {errorMessage && (
+            <div
+              style={{
+                padding: "6px 14px",
+                fontSize: "11px",
+                background: "#fef2f2",
+                color: "#dc2626",
+                borderTop: "1px solid #fecaca",
+              }}
+            >
+              {errorMessage}
+            </div>
+          )}
+
+          {/* Bottom Action / Input Area */}
+          <div
+            style={{
+              padding: "10px 12px",
+              background: "#f8fafc",
+              borderTop: "1px solid #e2e8f0",
+              display: "flex",
+              alignItems: "center",
+              gap: "8px",
+            }}
+          >
+            {/* Mic Toggle Button */}
+            <button
+              type="button"
+              id="btn-voice-mic-main"
+              onClick={handleMicClick}
+              style={{
+                width: "42px",
+                height: "42px",
+                borderRadius: "50%",
+                background: state === "listening" ? "#ef4444" : "#16a34a",
+                color: "#ffffff",
+                border: "none",
+                cursor: "pointer",
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "center",
+                fontSize: "18px",
+                flexShrink: 0,
+                transition: "transform 0.15s ease",
+              }}
+              title="Click to speak"
+            >
+              {state === "listening" ? "⏹️" : "🎤"}
+            </button>
+
+            {/* Typed Input Fallback */}
+            <form onSubmit={handleManualSubmit} style={{ flex: 1, display: "flex", gap: "6px" }}>
+              <input
+                type="text"
+                id="voice-manual-input"
+                placeholder={transcript ? transcript : "Type or speak command..."}
+                value={manualText}
+                onChange={(e) => setManualText(e.target.value)}
+                style={{
+                  flex: 1,
+                  padding: "8px 12px",
+                  borderRadius: "20px",
+                  border: "1px solid #cbd5e1",
+                  fontSize: "13px",
+                  outline: "none",
+                }}
+              />
+              <button
+                type="submit"
+                id="btn-voice-send"
+                style={{
+                  padding: "8px 14px",
+                  borderRadius: "20px",
+                  background: "#16a34a",
+                  color: "#ffffff",
+                  border: "none",
+                  cursor: "pointer",
+                  fontSize: "12px",
+                  fontWeight: 600,
+                }}
+              >
+                Send
+              </button>
+            </form>
+          </div>
+        </div>
+      )}
+    </div>
   );
 }

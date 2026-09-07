@@ -139,6 +139,11 @@ const listingSchema = new mongoose.Schema(
       default: 0,
       min: 0,
     },
+    isDemo: {
+      type: Boolean,
+      default: false,
+      index: true,
+    },
   },
   { timestamps: true }
 );
@@ -158,4 +163,4 @@ listingSchema.methods.toJSON = function () {
   return obj;
 };
 
-export default mongoose.model("Listing", listingSchema);
+export default mongoose.models.Listing || mongoose.model("Listing", listingSchema);

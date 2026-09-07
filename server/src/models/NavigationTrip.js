@@ -82,6 +82,7 @@ const navigationTripSchema = new mongoose.Schema(
     dropoffVerifiedAt: { type: Date },
     completedAt: { type: Date },
     driverNotes: { type: String, default: "", maxlength: 500 },
+    isDemo: { type: Boolean, default: false, index: true },
   },
   { timestamps: true }
 );

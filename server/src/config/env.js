@@ -25,6 +25,26 @@ export const OPENAI_MODEL = process.env.OPENAI_MODEL || "gpt-4o-mini";
 // market rates endpoint returns a clear "not configured" state.
 export const DATA_GOV_IN_API_KEY = process.env.DATA_GOV_IN_API_KEY || "";
 
+// Google Gemini AI configuration for free vision inspection
+export const GEMINI_API_KEY = process.env.GEMINI_API_KEY || "";
+
+// Quality-AI (QAI): free, local, lightweight crop grading configuration.
+// Model artifacts live under the server/ml/models/ directory. All values are
+// optional - sensible default paths are resolved by vision_inspector.py.
+// To skip the classifier entirely (pure OpenCV grading), set QAI_SKIP_CLASSIFIER=1.
+export const QAI_CLASSIFIER_PATH = process.env.QAI_CLASSIFIER_PATH || "";
+export const QAI_MODEL_LABELS = process.env.QAI_MODEL_LABELS || "";
+export const QAI_REJECT_CLASSES = process.env.QAI_REJECT_CLASSES || "";
+export const QAI_CLASSIFIER_THRESHOLD =
+  process.env.QAI_CLASSIFIER_THRESHOLD || "0.6";
+export const QAI_SKIP_CLASSIFIER =
+  process.env.QAI_SKIP_CLASSIFIER === "1" ||
+  process.env.QAI_SKIP_CLASSIFIER === "true";
+
+// Razorpay Test Mode Configuration
+export const RAZORPAY_KEY_ID = process.env.RAZORPAY_KEY_ID || "rzp_test_TZ3gBvIi8w9phm";
+export const RAZORPAY_KEY_SECRET = process.env.RAZORPAY_KEY_SECRET || "lievFM7Stew597Tcz1FPVK4o";
+
 export function requireEnv(name) {
   if (!process.env[name]) {
     throw new Error(`Missing environment variable: ${name}`);

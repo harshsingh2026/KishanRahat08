@@ -66,6 +66,11 @@ const produceSchema = new mongoose.Schema(
       enum: STATUSES,
       default: "available",
     },
+    isDemo: {
+      type: Boolean,
+      default: false,
+      index: true,
+    },
   },
   { timestamps: true }
 );
@@ -78,4 +83,4 @@ produceSchema.methods.toJSON = function () {
   return obj;
 };
 
-export default mongoose.model("Produce", produceSchema);
+export default mongoose.models.Produce || mongoose.model("Produce", produceSchema);
