@@ -12,6 +12,7 @@ import {
   persistDevUsers,
 } from "../models/DevUserStore.js";
 import { ensureDBConnected } from "../config/db.js";
+import { resolveAddressCoordinates, isValidCoordinates } from "../utils/coords.js";
 
 const router = Router();
 
@@ -533,7 +534,15 @@ async function handleProfileUpdate(req, res) {
   }
 
   if (updates.location !== undefined) {
-    user.location = String(updates.location).trim().slice(0, 200);
+    const locStr = String(updates.location).trim().slice(0, 200);
+    user.location = locStr;
+    // Auto-resolve coordinates if not explicitly provided
+    if (updates.latitude === undefined && updates.longitude === undefined) {
+      const resolved = resolveAddressCoordinates(locStr);
+      if (resolved && isValidCoordinates(resolved)) {
+        user.coordinates = { type: "Point", coordinates: [resolved[1], resolved[0]] };
+      }
+    }
   }
 
   if (updates.preferredLanguage !== undefined) {
@@ -568,7 +577,7 @@ async function handleProfileUpdate(req, res) {
     }
   }
 
-  // Update coordinates if provided
+  // Update coordinates if provided explicitly
   if (updates.latitude !== undefined && updates.longitude !== undefined) {
     const lat = Number(updates.latitude);
     const lng = Number(updates.longitude);

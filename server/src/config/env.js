@@ -4,7 +4,8 @@ import { fileURLToPath } from "url";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
-// Load the root .env file (project root is three levels above this file)
+// Load server/.env first if present, then root .env
+dotenv.config({ path: path.resolve(__dirname, "../../.env") });
 dotenv.config({ path: path.resolve(__dirname, "../../../.env") });
 
 export const PORT = process.env.PORT || 5000;
@@ -26,7 +27,7 @@ export const OPENAI_MODEL = process.env.OPENAI_MODEL || "gpt-4o-mini";
 export const DATA_GOV_IN_API_KEY = process.env.DATA_GOV_IN_API_KEY || "";
 
 // Google Gemini AI configuration for free vision inspection
-export const GEMINI_API_KEY = process.env.GEMINI_API_KEY || "";
+export const GEMINI_API_KEY = (process.env.GEMINI_API_KEY || "").trim().replace(/^["']|["']$/g, "");
 
 // Quality-AI (QAI): free, local, lightweight crop grading configuration.
 // Model artifacts live under the server/ml/models/ directory. All values are

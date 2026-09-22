@@ -344,7 +344,11 @@ userSchema.methods.toSafeJSON = function (activeRole) {
     mobile: this.mobile,
     location: this.location,
     ...(this.coordinates && this.coordinates.coordinates
-      ? { coordinates: this.coordinates.coordinates }
+      ? {
+          coordinates: this.coordinates.coordinates,
+          latitude: this.coordinates.coordinates[1],
+          longitude: this.coordinates.coordinates[0],
+        }
       : {}),
     preferredLanguage: this.preferredLanguage,
     // `role` is the active role for the current session/dashboard

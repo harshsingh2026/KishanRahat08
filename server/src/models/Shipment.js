@@ -1,6 +1,21 @@
 import mongoose from "mongoose";
 
 export const SHIPMENT_STATUSES = [
+  "LOGISTICS_REQUESTED",
+  "logistics_requested",
+  "LOGISTICS_CONFIRMED",
+  "logistics_confirmed",
+  "LOGISTICS_DECLINED",
+  "logistics_declined",
+  "ASSIGNED",
+  "assigned",
+  "PICKUP_SCHEDULED",
+  "pickup_scheduled",
+  "PICKUP_VERIFIED",
+  "pickup_verified",
+  "pending",
+  "created",
+  "confirmed",
   "assigned",
   "scheduled",
   "at_pickup",
@@ -8,19 +23,33 @@ export const SHIPMENT_STATUSES = [
   "in_transit",
   "out_for_delivery",
   "delivered",
+  "PAYMENT_SETTLEMENT_PENDING",
+  "payment_settlement_pending",
+  "SETTLED",
+  "settled",
+  "completed",
   "returned",
   "cancelled",
 ];
 
 export const DELIVERY_STATUSES = [
+  "LOGISTICS_REQUESTED",
+  "LOGISTICS_CONFIRMED",
+  "LOGISTICS_DECLINED",
+  "PENDING",
   "CREATED",
+  "CONFIRMED",
   "ASSIGNED",
+  "PICKUP_SCHEDULED",
+  "PICKUP_VERIFIED",
   "EN_ROUTE_TO_PICKUP",
   "ARRIVED_PICKUP",
   "PICKED_UP",
   "IN_TRANSIT",
   "ARRIVED_DELIVERY",
   "DELIVERED",
+  "PAYMENT_SETTLEMENT_PENDING",
+  "SETTLED",
   "COMPLETED",
   "CANCELLED",
 ];
@@ -36,8 +65,13 @@ export const TRACKING_EVENT_TYPES = [
   "out_for_delivery",
   "delivery_otp_verified",
   "delivered",
+  "completed",
   "returned",
   "cancelled",
+  "status_transition",
+  "gps_update",
+  "location_update",
+  "gps",
 ];
 
 // A single tracking event appended as the shipment progresses.
@@ -69,10 +103,10 @@ const trackingEventSchema = new mongoose.Schema(
       default: "",
       maxlength: 500,
     },
-    // Who recorded this event (driver, system, dispatcher).
+    // Who recorded this event (driver, system, dispatcher, buyer, farmer, wholesaler, admin).
     actor: {
       type: String,
-      enum: ["logistics", "system", "dispatcher"],
+      enum: ["logistics", "system", "dispatcher", "buyer", "farmer", "wholesaler", "admin"],
       default: "system",
     },
   },
@@ -87,6 +121,11 @@ const shipmentSchema = new mongoose.Schema(
       required: [true, "Order ID is required"],
       index: true,
     },
+    orderNumber: {
+      type: String,
+      trim: true,
+      index: true,
+    },
     sellerId: {
       type: mongoose.Schema.Types.ObjectId,
       ref: "User",
@@ -98,6 +137,81 @@ const shipmentSchema = new mongoose.Schema(
       ref: "User",
       default: null,
       index: true,
+    },
+    bulkBuyerId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "User",
+      default: null,
+      index: true,
+      sparse: true,
+    },
+    farmerId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "User",
+      default: null,
+      index: true,
+      sparse: true,
+    },
+    wholesalerId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "User",
+      default: null,
+      index: true,
+      sparse: true,
+    },
+    retailerId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "User",
+      default: null,
+      index: true,
+      sparse: true,
+    },
+    produceId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "Produce",
+      default: null,
+      index: true,
+      sparse: true,
+    },
+    crop: {
+      type: String,
+      trim: true,
+      default: "",
+    },
+    cropName: {
+      type: String,
+      trim: true,
+      default: "",
+    },
+    quantity: {
+      type: Number,
+      default: 0,
+    },
+    unit: {
+      type: String,
+      default: "kg",
+    },
+    pickupLocation: {
+      type: String,
+      trim: true,
+      default: "",
+      maxlength: 500,
+    },
+    deliveryLocation: {
+      type: String,
+      trim: true,
+      default: "",
+      maxlength: 500,
+    },
+    pickupOtp: {
+      type: String,
+      trim: true,
+      default: "",
+    },
+    deliveryOtp: {
+      type: String,
+      trim: true,
+      default: "",
     },
     // The logistics user/agent delivering this shipment.
     logisticsPartnerId: {
@@ -124,11 +238,27 @@ const shipmentSchema = new mongoose.Schema(
       type: [Number],
       default: [0, 0],
     },
+    currentLocation: {
+      type: {
+        type: String,
+        enum: ["Point"],
+        default: "Point",
+      },
+      coordinates: {
+        type: [Number],
+        default: [0, 0],
+      },
+    },
     trackingNumber: {
       type: String,
       unique: true,
       index: true,
       trim: true,
+    },
+    declineReason: {
+      type: String,
+      trim: true,
+      default: "",
     },
     status: {
       type: String,
@@ -166,6 +296,24 @@ const shipmentSchema = new mongoose.Schema(
     scheduledPickupAt: {
       type: Date,
     },
+    requestedDate: {
+      type: Date,
+    },
+    requestedTimeSlot: {
+      type: String,
+      trim: true,
+      default: "",
+    },
+    distanceKm: {
+      type: Number,
+      default: 0,
+      min: 0,
+    },
+    calculatedFare: {
+      type: Number,
+      default: 0,
+      min: 0,
+    },
     scheduledDeliveryAt: {
       type: Date,
     },
@@ -173,6 +321,13 @@ const shipmentSchema = new mongoose.Schema(
       type: Date,
     },
     deliveredAt: {
+      type: Date,
+    },
+    completed: {
+      type: Boolean,
+      default: false,
+    },
+    completedAt: {
       type: Date,
     },
     // Snapshot of the OTPs verified for pickup and delivery.
@@ -199,6 +354,10 @@ const shipmentSchema = new mongoose.Schema(
 
 shipmentSchema.index({ logisticsPartnerId: 1, status: 1 });
 shipmentSchema.index({ status: 1, createdAt: -1 });
+shipmentSchema.index({ farmerId: 1, createdAt: -1 });
+shipmentSchema.index({ wholesalerId: 1, createdAt: -1 });
+shipmentSchema.index({ retailerId: 1, createdAt: -1 });
+shipmentSchema.index({ produceId: 1, createdAt: -1 });
 
 // Generate a unique tracking number before inserting.
 shipmentSchema.pre("save", function (next) {
@@ -211,7 +370,12 @@ shipmentSchema.pre("save", function (next) {
 
 shipmentSchema.methods.toJSON = function () {
   const obj = this.toObject();
-  obj.id = obj._id.toString();
+  obj.id = obj._id ? obj._id.toString() : obj.id;
+  obj.shipmentId = obj.trackingNumber || obj.id;
+  if (!obj.pickupLocation) obj.pickupLocation = obj.pickupAddress || "";
+  if (!obj.deliveryLocation) obj.deliveryLocation = obj.deliveryAddress || "";
+  if (!obj.pickupAddress) obj.pickupAddress = obj.pickupLocation || "";
+  if (!obj.deliveryAddress) obj.deliveryAddress = obj.deliveryLocation || "";
   delete obj._id;
   delete obj.__v;
   return obj;

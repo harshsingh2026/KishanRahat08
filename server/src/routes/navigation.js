@@ -4,10 +4,11 @@ import NavigationTrip from "../models/NavigationTrip.js";
 import Shipment from "../models/Shipment.js";
 import Order from "../models/Order.js";
 import Contract from "../models/Contract.js";
+import User from "../models/User.js";
 import { authenticate, authorize } from "../middleware/auth.js";
 import { getAllDevShipments, findDevOrderById } from "../models/DevOrderStore.js";
 import { findDevUserById } from "../models/DevUserStore.js";
-import { geoPointToLatLng } from "../utils/coords.js";
+import { toLatLng, geoPointToLatLng, resolveAddressCoordinates } from "../utils/coords.js";
 
 const router = Router();
 router.use(authenticate);
@@ -76,13 +77,14 @@ router.get("/tasks", authorize("logistics"), async (req, res) => {
     if (mongoose.connection.readyState === 1) {
       shipments = await Shipment.find({
         $or: [
-          { logisticsPartnerId: null, status: { $in: ["assigned", "scheduled", "at_pickup", "in_transit"] } },
-          { logisticsPartnerId: driverId, status: { $nin: ["cancelled"] } },
+          { status: { $in: ["assigned", "scheduled", "at_pickup", "in_transit", "ASSIGNED", "LOGISTICS_CONFIRMED", "logistics_confirmed"] } },
+          { deliveryStatus: { $in: ["ASSIGNED", "LOGISTICS_CONFIRMED", "PICKED_UP", "IN_TRANSIT"] } },
+          { logisticsPartnerId: driverId, status: { $nin: ["cancelled", "LOGISTICS_DECLINED"] } },
           { isDemo: true },
         ],
       })
         .sort({ createdAt: -1 })
-        .limit(30);
+        .limit(50);
     }
     if (!shipments || shipments.length === 0) {
       shipments = getAllDevShipments();
@@ -110,16 +112,30 @@ router.get("/tasks", authorize("logistics"), async (req, res) => {
       if (typeof seller === "string" || mongoose.Types.ObjectId.isValid(seller)) {
         seller = findDevUserById(seller) || { _id: seller };
       }
-      if (!seller?.name && sh.sellerId) {
-        seller = findDevUserById(sh.sellerId) || { _id: sh.sellerId };
+      if ((!seller?.name || !seller?.location) && sh.sellerId) {
+        seller = findDevUserById(sh.sellerId) || seller;
+      }
+      if (mongoose.connection.readyState === 1) {
+        if (!seller?.name && (sh.sellerId || order?.sellerId)) {
+          try {
+            seller = (await User.findById(sh.sellerId || order?.sellerId).lean()) || seller;
+          } catch {}
+        }
       }
 
       let buyer = order?.buyerId || contract?.buyerId || {};
       if (typeof buyer === "string" || mongoose.Types.ObjectId.isValid(buyer)) {
         buyer = findDevUserById(buyer) || { _id: buyer };
       }
-      if (!buyer?.name && sh.buyerId) {
-        buyer = findDevUserById(sh.buyerId) || { _id: sh.buyerId };
+      if ((!buyer?.name || !buyer?.location) && sh.buyerId) {
+        buyer = findDevUserById(sh.buyerId) || buyer;
+      }
+      if (mongoose.connection.readyState === 1) {
+        if (!buyer?.name && (sh.buyerId || order?.buyerId)) {
+          try {
+            buyer = (await User.findById(sh.buyerId || order?.buyerId).lean()) || buyer;
+          } catch {}
+        }
       }
 
       const cropName =
@@ -133,49 +149,37 @@ router.get("/tasks", authorize("logistics"), async (req, res) => {
         100;
       const unit = order?.items?.[0]?.unit || contract?.unit || "kg";
 
-      // Extract real pickup coordinates: prioritize shipment, then order, then seller profile
-      let pickupCoords = null;
-      if (
-        Array.isArray(sh.pickupCoordinates) &&
-        sh.pickupCoordinates.length === 2 &&
-        (sh.pickupCoordinates[0] !== 0 || sh.pickupCoordinates[1] !== 0)
-      ) {
-        pickupCoords = [Number(sh.pickupCoordinates[0]), Number(sh.pickupCoordinates[1])];
-      } else if (
-        Array.isArray(order?.pickupCoordinates) &&
-        order.pickupCoordinates.length === 2 &&
-        (order.pickupCoordinates[0] !== 0 || order.pickupCoordinates[1] !== 0)
-      ) {
-        pickupCoords = [Number(order.pickupCoordinates[0]), Number(order.pickupCoordinates[1])];
-      } else if (
-        Array.isArray(seller?.coordinates?.coordinates) &&
-        seller.coordinates.coordinates.length === 2 &&
-        (seller.coordinates.coordinates[0] !== 0 || seller.coordinates.coordinates[1] !== 0)
-      ) {
-        pickupCoords = [seller.coordinates.coordinates[1], seller.coordinates.coordinates[0]];
-      }
+      const pickupAddr =
+        sh.pickupAddress ||
+        order?.pickupAddress ||
+        (typeof seller?.location === "string" ? seller.location : "") ||
+        `${seller?.name || "Farmer"}'s Farm Gate`;
 
-      // Extract real dropoff coordinates: prioritize shipment, then order, then buyer profile
-      let dropoffCoords = null;
-      if (
-        Array.isArray(sh.deliveryCoordinates) &&
-        sh.deliveryCoordinates.length === 2 &&
-        (sh.deliveryCoordinates[0] !== 0 || sh.deliveryCoordinates[1] !== 0)
-      ) {
-        dropoffCoords = [Number(sh.deliveryCoordinates[0]), Number(sh.deliveryCoordinates[1])];
-      } else if (order?.deliveryCoordinates?.coordinates) {
-        // Order.deliveryCoordinates.coordinates is stored as [lat, lng] by POST /api/orders
-        // but as GeoJSON [lng, lat] by the demo seed data. geoPointToLatLng resolves the
-        // ambiguity (India-aware) so the drop-off marker is never placed on a wrong
-        // hemisphere/continent (previously a blind [1],[0] swap misplaced Delhi as lat 77).
-        dropoffCoords = geoPointToLatLng(order.deliveryCoordinates);
-      } else if (
-        Array.isArray(buyer?.coordinates?.coordinates) &&
-        buyer.coordinates.coordinates.length === 2 &&
-        (buyer.coordinates.coordinates[0] !== 0 || buyer.coordinates.coordinates[1] !== 0)
-      ) {
-        dropoffCoords = [buyer.coordinates.coordinates[1], buyer.coordinates.coordinates[0]];
-      }
+      const dropoffAddr =
+        sh.deliveryAddress ||
+        order?.deliveryAddress ||
+        (typeof buyer?.location === "string" ? buyer.location : "") ||
+        `${buyer?.name || "Buyer"}'s Facility`;
+
+      // Extract real pickup coordinates: prioritize shipment, then order, then seller profile, then address
+      let pickupCoords =
+        toLatLng(sh.pickupCoordinates) ||
+        toLatLng(order?.pickupCoordinates) ||
+        toLatLng(seller?.coordinates) ||
+        (seller?.latitude && seller?.longitude ? [Number(seller.latitude), Number(seller.longitude)] : null) ||
+        resolveAddressCoordinates(pickupAddr) ||
+        resolveAddressCoordinates(seller?.location) ||
+        resolveAddressCoordinates(order?.pickupAddress);
+
+      // Extract real dropoff coordinates: prioritize shipment, then order, then buyer profile, then address
+      let dropoffCoords =
+        toLatLng(sh.deliveryCoordinates) ||
+        toLatLng(order?.deliveryCoordinates) ||
+        toLatLng(buyer?.coordinates) ||
+        (buyer?.latitude && buyer?.longitude ? [Number(buyer.latitude), Number(buyer.longitude)] : null) ||
+        resolveAddressCoordinates(dropoffAddr) ||
+        resolveAddressCoordinates(buyer?.location) ||
+        resolveAddressCoordinates(order?.deliveryAddress);
 
       // Check if an existing navigation trip has live vehicle coordinates
       let vehicleCoords = null;
@@ -201,18 +205,6 @@ router.get("/tasks", authorize("logistics"), async (req, res) => {
           }
         } catch (_) {}
       }
-
-      const pickupAddr =
-        sh.pickupAddress ||
-        order?.pickupAddress ||
-        (typeof seller?.location === "string" ? seller.location : "") ||
-        `${seller?.name || "Farmer"}'s Farm Gate`;
-
-      const dropoffAddr =
-        sh.deliveryAddress ||
-        order?.deliveryAddress ||
-        (typeof buyer?.location === "string" ? buyer.location : "") ||
-        `${buyer?.name || "Buyer"}'s Facility`;
 
       tasks.push({
         id: sh._id.toString(),
@@ -400,6 +392,18 @@ router.post("/:navigationId/gps", async (req, res) => {
   try {
     if (mongoose.connection.readyState === 1) {
       await trip.save();
+
+      // Also persist live location to linked MongoDB Shipment
+      if (trip.shipmentId || trip.orderId) {
+        const shipQuery = trip.shipmentId
+          ? (mongoose.Types.ObjectId.isValid(trip.shipmentId) ? { _id: trip.shipmentId } : { trackingNumber: trip.shipmentId })
+          : { orderId: trip.orderId };
+        await Shipment.updateMany(shipQuery, {
+          $set: {
+            currentLocation: { type: "Point", coordinates: point.coordinates },
+          },
+        });
+      }
     } else {
       FALLBACK_TRIPS.set(navigationId, trip);
     }
@@ -517,12 +521,14 @@ router.post("/:navigationId/pickup/verify", authorize("logistics"), async (req, 
         await Shipment.findOneAndUpdate(shipQuery, {
           pickedUp: true,
           status: "in_transit",
+          deliveryStatus: "PICKED_UP",
           pickedUpAt: new Date(),
           pickupOtpVerified: true,
           $push: {
             trackingEvents: {
               type: "picked_up",
               status: "in_transit",
+              deliveryStatus: "PICKED_UP",
               note: "Goods picked up by driver.",
               actor: "logistics",
             },
@@ -533,11 +539,15 @@ router.post("/:navigationId/pickup/verify", authorize("logistics"), async (req, 
       if (trip.orderId) {
         await Order.findByIdAndUpdate(trip.orderId, {
           status: "in_transit",
-          $push: { statusLog: { status: "in_transit", note: "Goods picked up by logistics driver." } },
+          deliveryStatus: "PICKED_UP",
+          pickedUp: true,
+          pickedUpAt: new Date(),
+          $push: { statusLog: { status: "in_transit", deliveryStatus: "PICKED_UP", note: "Goods picked up by logistics driver." } },
         });
         await Contract.findByIdAndUpdate(trip.orderId, {
           status: "in_progress",
-          $push: { statusLog: { status: "in_progress", note: "Goods picked up by logistics driver." } },
+          deliveryStatus: "PICKED_UP",
+          $push: { statusLog: { status: "in_progress", deliveryStatus: "PICKED_UP", note: "Goods picked up by logistics driver." } },
         });
       }
     } else {
@@ -696,12 +706,14 @@ router.post("/:navigationId/dropoff/verify", authorize("logistics"), async (req,
         await Shipment.findOneAndUpdate(shipQuery, {
           delivered: true,
           status: "delivered",
+          deliveryStatus: "DELIVERED",
           deliveredAt: new Date(),
           deliveryOtpVerified: true,
           $push: {
             trackingEvents: {
               type: "delivered",
               status: "delivered",
+              deliveryStatus: "DELIVERED",
               note: "Goods delivered to recipient.",
               actor: "logistics",
             },
@@ -712,11 +724,15 @@ router.post("/:navigationId/dropoff/verify", authorize("logistics"), async (req,
       if (trip.orderId) {
         await Order.findByIdAndUpdate(trip.orderId, {
           status: "delivered",
-          $push: { statusLog: { status: "delivered", note: "Delivered to buyer." } },
+          deliveryStatus: "DELIVERED",
+          delivered: true,
+          deliveredAt: new Date(),
+          $push: { statusLog: { status: "delivered", deliveryStatus: "DELIVERED", note: "Delivered to buyer." } },
         });
         await Contract.findByIdAndUpdate(trip.orderId, {
           status: "delivered",
-          $push: { statusLog: { status: "delivered", note: "Delivered to buyer." } },
+          deliveryStatus: "DELIVERED",
+          $push: { statusLog: { status: "delivered", deliveryStatus: "DELIVERED", note: "Delivered to buyer." } },
         });
       }
     } else {
@@ -775,19 +791,32 @@ router.post("/:navigationId/complete", authorize("logistics"), async (req, res) 
         await Shipment.findOneAndUpdate(shipQuery, {
           delivered: true,
           status: "delivered",
+          deliveryStatus: "COMPLETED",
           deliveredAt: new Date(),
           deliveryOtpVerified: true,
+          $push: {
+            trackingEvents: {
+              type: "status_transition",
+              status: "completed",
+              deliveryStatus: "COMPLETED",
+              note: "Trip completed and order closed.",
+              actor: "logistics",
+            },
+          },
         });
       }
 
       if (trip.orderId) {
         await Order.findByIdAndUpdate(trip.orderId, {
           status: "completed",
-          $push: { statusLog: { status: "completed", note: "Trip completed and order closed." } },
+          deliveryStatus: "COMPLETED",
+          completedAt: new Date(),
+          $push: { statusLog: { status: "completed", deliveryStatus: "COMPLETED", note: "Trip completed and order closed." } },
         });
         await Contract.findByIdAndUpdate(trip.orderId, {
           status: "completed",
-          $push: { statusLog: { status: "completed", note: "Trip completed and contract closed." } },
+          deliveryStatus: "COMPLETED",
+          $push: { statusLog: { status: "completed", deliveryStatus: "COMPLETED", note: "Trip completed and contract closed." } },
         });
       }
     } else {

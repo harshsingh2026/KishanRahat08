@@ -6,6 +6,9 @@ import { useVoiceContext } from "../context/VoiceActionContext.jsx";
 import { getToken } from "../api/auth.js";
 import {
   searchListings,
+  getFarmerProduce,
+  placeOrder,
+  listBuyerOrders,
   createRfq,
   listRfqs,
   createContract,
@@ -22,6 +25,12 @@ import {
   updateRfqOfferStatus,
 } from "../api/rfqs.js";
 import RazorpayPaymentModal from "../components/RazorpayPaymentModal.jsx";
+import InspectionBookingModal from "../components/InspectionBookingModal.jsx";
+import WholesalerSlotRequestModal from "../components/WholesalerSlotRequestModal.jsx";
+import BulkBuyerOrderModal from "../components/BulkBuyerOrderModal.jsx";
+import OrderContactModal from "../components/OrderContactModal.jsx";
+import BulkBuyerLogisticsModal from "../components/BulkBuyerLogisticsModal.jsx";
+import PaymentAccountsManager from "../components/PaymentAccountsManager.jsx";
 
 const QUANTITY_SLABS = [
   { key: "", labelKey: "wsQtySlabAny" },
@@ -33,6 +42,16 @@ const QUANTITY_SLABS = [
 
 const GRADES = ["A", "B", "C", "premium"];
 const GRADE_KEY = { A: "wsGradeA", B: "wsGradeB", C: "wsGradeC", premium: "wsGradePremium" };
+
+function formatGradeDisplay(g) {
+  if (!g) return "Grade B";
+  const s = String(g).trim();
+  if (s.toLowerCase() === "not inspected" || s.toLowerCase() === "not_inspected") return "Not Inspected";
+  if (s.toLowerCase() === "rejected") return "REJECTED";
+  if (s.toLowerCase().startsWith("grade ")) return s;
+  if (s.toLowerCase() === "premium") return "Premium";
+  return `Grade ${s.toUpperCase()}`;
+}
 
 const RFQ_STATUS_KEY = {
   open: "wsRfqStatusOpen",
@@ -56,6 +75,16 @@ const CONTRACT_STATUS_KEY = {
 
 /* ──── Wholesaler Feature Card Definitions ──── */
 const WHOLESALER_FEATURE_DEFS = [
+  {
+    id: "farmer_produce",
+    titleKey: "featWsFarmerProduceTitle",
+    titleFallback: "Farmer Produce",
+    descKey: "featWsFarmerProduceDesc",
+    descFallback: "Browse live crop listings broadcast directly by verified farmers from the field.",
+    tagKey: "featWsFarmerProduceTag",
+    tagFallback: "Live Farm Produce",
+    icon: "🌾",
+  },
   {
     id: "rfq",
     titleKey: "featWsRfqTitle",
@@ -93,6 +122,16 @@ const WHOLESALER_FEATURE_DEFS = [
     tagKey: "featWsPaymentsTag",
     tagFallback: "Razorpay Escrow",
     icon: "💳",
+  },
+  {
+    id: "my_orders",
+    titleKey: "featWsMyOrdersTitle",
+    titleFallback: "My Orders & Purchases",
+    descKey: "featWsMyOrdersDesc",
+    descFallback: "Track your real placed bulk order requests and order statuses from farmers.",
+    tagKey: "featWsMyOrdersTag",
+    tagFallback: "Real Orders",
+    icon: "📦",
   },
 ];
 
@@ -474,11 +513,111 @@ export default function BuyerDashboard() {
   const [paymentModalOpen, setPaymentModalOpen] = useState(false);
   const [activePaymentDetails, setActivePaymentDetails] = useState(null);
 
+  // ── Farmer Produce state ──────────────────────────────────────────────────
+  const [farmerProduceList, setFarmerProduceList] = useState([]);
+  const [farmerProduceLoading, setFarmerProduceLoading] = useState(false);
+  const [farmerProduceError, setFarmerProduceError] = useState("");
+  const [fpCropSearch, setFpCropSearch] = useState("");
+  const [fpGradeFilter, setFpGradeFilter] = useState("");
+  const [fpSort, setFpSort] = useState("newest");
+  const [fpDetailModalItem, setFpDetailModalItem] = useState(null);
+  const [inspectionModalItem, setInspectionModalItem] = useState(null);
+  const [inspectionMsg, setInspectionMsg] = useState("");
+  const [slotRequestProduceItem, setSlotRequestProduceItem] = useState(null);
+  const [orderModalProduce, setOrderModalProduce] = useState(null);
+
+  // ── Buyer Orders state ───────────────────────────────────────────────────
+  const [buyerOrders, setBuyerOrders] = useState([]);
+  const [buyerOrdersLoading, setBuyerOrdersLoading] = useState(false);
+  const [buyerOrdersError, setBuyerOrdersError] = useState("");
+  const [contactModalOrder, setContactModalOrder] = useState(null);
+  const [contactModalTab, setContactModalTab] = useState("chat");
+  const [contactModalRole, setContactModalRole] = useState(null);
+  const [logisticsModalOrder, setLogisticsModalOrder] = useState(null);
+
+  const fetchBuyerOrders = useCallback(async () => {
+    setBuyerOrdersLoading(true);
+    setBuyerOrdersError("");
+    try {
+      const res = await listBuyerOrders();
+      if (res.ok && res.data) {
+        setBuyerOrders(res.data.orders || []);
+      } else {
+        setBuyerOrdersError(res.data?.message || "Could not load buyer orders.");
+      }
+    } catch {
+      setBuyerOrdersError("Failed to reach server for orders.");
+    } finally {
+      setBuyerOrdersLoading(false);
+    }
+  }, []);
+
+  const fetchFarmerProduce = useCallback(async () => {
+    setFarmerProduceLoading(true);
+    setFarmerProduceError("");
+    try {
+      const params = {};
+      if (fpCropSearch.trim()) params.crop = fpCropSearch.trim();
+      if (fpGradeFilter) params.grade = fpGradeFilter;
+      if (fpSort) params.sort = fpSort;
+      const res = await getFarmerProduce(params);
+      if (res.ok && res.data) {
+        setFarmerProduceList(res.data.produce || res.data.listings || []);
+      } else {
+        const fallbackRes = await searchListings(params);
+        if (fallbackRes.ok && fallbackRes.data) {
+          setFarmerProduceList(fallbackRes.data.listings || []);
+        } else {
+          setFarmerProduceError("Could not load farmer produce listings. Please try again.");
+        }
+      }
+    } catch {
+      setFarmerProduceError("Failed to reach server. Please check your connection.");
+    } finally {
+      setFarmerProduceLoading(false);
+    }
+  }, [fpCropSearch, fpGradeFilter, fpSort]);
+
+  function handleBookFarmerProduce(item) {
+    handleSelectListing(item);
+    setSelectedFeature("contract");
+    setTimeout(() => {
+      const el = document.getElementById("contract-form-section");
+      if (el) el.scrollIntoView({ behavior: "smooth" });
+    }, 100);
+  }
+
+  function handleAddFarmerProduceToCluster(item) {
+    const pId = String(item.produceId || item.id || item._id);
+    setClusterForm((f) => ({
+      ...f,
+      cropName: f.cropName || item.cropName,
+      items: [
+        ...f.items.filter((it) => it.listingId !== pId),
+        {
+          listingId: pId,
+          quantity: item.quantity,
+          unitPrice: Number(item.price ?? item.expectedPrice ?? 0),
+          cropName: item.cropName,
+          farmerName: item.farmerName,
+          unit: item.unit,
+        },
+      ],
+    }));
+    setSelectedFeature("cluster");
+  }
+
   function handleCardClick(featureId) {
     if (selectedFeature === featureId) {
       setSelectedFeature(null);
     } else {
       setSelectedFeature(featureId);
+      if (featureId === "farmer_produce") {
+        fetchFarmerProduce();
+      }
+      if (featureId === "my_orders") {
+        fetchBuyerOrders();
+      }
       setTimeout(() => {
         if (activeSectionRef.current) {
           activeSectionRef.current.scrollIntoView({ behavior: "smooth", block: "start" });
@@ -486,6 +625,56 @@ export default function BuyerDashboard() {
       }, 50);
     }
   }
+  function handlePayEscrow(contractId) {
+    const c = contracts.find((x) => (x.id || x._id) === contractId);
+    if (!c) return;
+    const totalVal = Number(c.contractValue || c.unitPrice * c.quantity || 0);
+    const advance = Number(c.escrowAdvance || Math.ceil(totalVal * 0.15));
+
+    setActivePaymentDetails({
+      title: `Forward Contract Advance #${c.contractNumber || contractId}`,
+      description: `15% Mandatory Advance for ${c.cropName}`,
+      contractId: contractId,
+      paymentType: "FORWARD_CONTRACT_ADVANCE",
+      amount: advance,
+      currency: "INR",
+      user: {
+        name: user?.name || "Bulk Buyer",
+        email: user?.email || "buyer@kishanrahat.in",
+        phone: user?.mobile || "",
+      },
+    });
+    setPaymentModalOpen(true);
+  }
+
+  function handlePayOrder(ord) {
+    const ordId = ord.orderNumber || ord.orderId || ord.id || ord._id;
+    const amount = Number(ord.totalAmount || ord.totalPrice || ord.items?.[0]?.lineTotal || 0);
+    const cropName = ord.crop || ord.cropName || ord.items?.[0]?.cropName || "Produce";
+
+    setActivePaymentDetails({
+      title: `Order Payment #${ordId}`,
+      description: `Advance & Direct Payment for ${cropName}`,
+      orderId: ordId,
+      paymentType: "BULK_PURCHASE",
+      amount: amount,
+      currency: "INR",
+      user: {
+        name: user?.name || "Bulk Buyer",
+        email: user?.email || "buyer@kishanrahat.in",
+        phone: user?.mobile || "",
+      },
+    });
+    setPaymentModalOpen(true);
+  }
+
+  const handlePaymentSuccess = async (result) => {
+    setPaymentModalOpen(false);
+    fetchBuyerOrders();
+    const resContract = await listContracts();
+    if (resContract.ok) setContracts(resContract.data.contracts || []);
+    setContractMsg(t("wsContractSuccess") || "Advance escrow payment successfully verified and recorded!");
+  };
 
   useEffect(() => {
     if (!getToken()) {
@@ -789,12 +978,6 @@ export default function BuyerDashboard() {
     setPaymentModalOpen(true);
   }
 
-  const handlePaymentSuccess = async () => {
-    setPaymentModalOpen(false);
-    const resContract = await listContracts();
-    if (resContract.ok) setContracts(resContract.data.contracts || []);
-    setContractMsg(t("wsContractSuccess") || "Advance escrow payment successfully verified and recorded!");
-  };
 
   // ── Cluster Aggregation handlers ─────────────────────────────────────────────
   const updateCluster = (field, value) => {
@@ -1136,6 +1319,694 @@ export default function BuyerDashboard() {
           </div>
 
           <div className="logistics-detail-content">
+            {/* ─────────────────────────────────────────────────────────────
+                0. Farmer Produce Section (Real-time MongoDB Listings)
+               ───────────────────────────────────────────────────────────── */}
+            {selectedFeature === "farmer_produce" && (
+              <>
+                <section className="dash-section" id="farmer-produce-section">
+                  <div className="dash-section-head" style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "12px" }}>
+                    <div style={{ display: "flex", alignItems: "center", gap: "10px" }}>
+                      <span className="dash-section-icon" aria-hidden="true">
+                        🌾
+                      </span>
+                      <div>
+                        <h2>Farmer Produce Broadcasts</h2>
+                        <p className="dash-note" style={{ margin: 0 }}>
+                          Live field listings broadcast directly by registered farmers from MongoDB.
+                        </p>
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      id="btn-refresh-farmer-produce"
+                      className="btn btn-outline btn-sm"
+                      onClick={fetchFarmerProduce}
+                      disabled={farmerProduceLoading}
+                      style={{ display: "inline-flex", alignItems: "center", gap: "6px" }}
+                    >
+                      🔄 {farmerProduceLoading ? t("submitting") : "Refresh Produce"}
+                    </button>
+                    <Link
+                      to="/buyer/inspections"
+                      className="btn btn-primary btn-sm"
+                      style={{ display: "inline-flex", alignItems: "center", gap: "6px", textDecoration: "none", background: "linear-gradient(135deg, #16a34a, #15803d)", border: "none" }}
+                    >
+                      🎥 {t("inspBuyerTitle")}
+                    </Link>
+                  </div>
+
+                  {/* Filter & Search Bar */}
+                  <div
+                    className="dash-grid dash-grid-filters"
+                    style={{
+                      background: "#f8fafc",
+                      padding: "16px",
+                      borderRadius: "12px",
+                      border: "1px solid #e2e8f0",
+                      marginBottom: "20px",
+                    }}
+                  >
+                    <label className="field" style={{ margin: 0 }}>
+                      <span className="field-label">🔍 Search Crop Name</span>
+                      <input
+                        type="text"
+                        id="input-fp-crop-search"
+                        className="field-input"
+                        placeholder="e.g. Potato, Wheat, Tomato..."
+                        value={fpCropSearch}
+                        onChange={(e) => setFpCropSearch(e.target.value)}
+                        onKeyDown={(e) => {
+                          if (e.key === "Enter") {
+                            e.preventDefault();
+                            fetchFarmerProduce();
+                          }
+                        }}
+                      />
+                    </label>
+
+                    <label className="field" style={{ margin: 0 }}>
+                      <span className="field-label">🏷️ Quality Grade</span>
+                      <select
+                        id="select-fp-grade-filter"
+                        className="field-input"
+                        value={fpGradeFilter}
+                        onChange={(e) => setFpGradeFilter(e.target.value)}
+                      >
+                        <option value="">All Quality Grades</option>
+                        <option value="A">Grade A (Premium High Quality)</option>
+                        <option value="B">Grade B (Standard Market)</option>
+                        <option value="C">Grade C (Industrial/Processing)</option>
+                        <option value="premium">Premium Export</option>
+                      </select>
+                    </label>
+
+                    <label className="field" style={{ margin: 0 }}>
+                      <span className="field-label">⚡ Sort By</span>
+                      <select
+                        id="select-fp-sort"
+                        className="field-input"
+                        value={fpSort}
+                        onChange={(e) => setFpSort(e.target.value)}
+                      >
+                        <option value="newest">Latest Published</option>
+                        <option value="price_asc">Price: Low to High</option>
+                        <option value="price_desc">Price: High to Low</option>
+                        <option value="quantity_desc">Highest Available Quantity</option>
+                      </select>
+                    </label>
+
+                    <div style={{ display: "flex", alignItems: "flex-end" }}>
+                      <button
+                        type="button"
+                        id="btn-apply-fp-filter"
+                        className="btn btn-primary"
+                        onClick={fetchFarmerProduce}
+                        style={{ width: "100%", height: "42px" }}
+                      >
+                        Apply Filters
+                      </button>
+                    </div>
+                  </div>
+
+                  {/* Error State */}
+                  {farmerProduceError && (
+                    <div className="form-error" style={{ marginBottom: "16px", display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+                      <span>⚠️ {farmerProduceError}</span>
+                      <button
+                        type="button"
+                        className="btn btn-outline btn-sm"
+                        onClick={fetchFarmerProduce}
+                        style={{ marginLeft: "12px" }}
+                      >
+                        Retry
+                      </button>
+                    </div>
+                  )}
+
+                  {/* Loading State */}
+                  {farmerProduceLoading ? (
+                    <div className="dash-empty" style={{ padding: "40px 20px" }}>
+                      <div className="loading-spinner" style={{ margin: "0 auto 12px auto" }} />
+                      <p style={{ fontWeight: 600, color: "#475569" }}>Fetching live farmer produce from MongoDB...</p>
+                    </div>
+                  ) : farmerProduceList.length === 0 ? (
+                    /* Empty State */
+                    <div className="dash-empty" id="fp-empty-state" style={{ padding: "40px 20px" }}>
+                      <span style={{ fontSize: "2.5rem", display: "block", marginBottom: "8px" }}>🌾</span>
+                      <p style={{ fontWeight: 700, fontSize: "1.1rem", color: "#1e293b", marginBottom: "4px" }}>
+                        No Active Farmer Produce Listings Found
+                      </p>
+                      <p style={{ color: "#64748b", fontSize: "0.9rem" }}>
+                        When farmers broadcast new produce listings, they will appear here in real-time.
+                      </p>
+                    </div>
+                  ) : (
+                    /* Listings Grid / List */
+                    <div
+                      id="farmer-produce-grid"
+                      style={{
+                        display: "grid",
+                        gridTemplateColumns: "repeat(auto-fill, minmax(320px, 1fr))",
+                        gap: "18px",
+                      }}
+                    >
+                      {farmerProduceList.map((item) => {
+                        const itemKey = item.produceId || item.id || item._id;
+                        const harvestFormatted = item.harvestDate
+                          ? new Date(item.harvestDate).toLocaleDateString("en-IN", {
+                              year: "numeric",
+                              month: "short",
+                              day: "numeric",
+                            })
+                          : null;
+                        const publishedFormatted = item.createdAt
+                          ? new Date(item.createdAt).toLocaleDateString("en-IN", {
+                              year: "numeric",
+                              month: "short",
+                              day: "numeric",
+                              hour: "2-digit",
+                              minute: "2-digit",
+                            })
+                          : "Recently";
+
+                        return (
+                          <div
+                            key={itemKey}
+                            id={`farmer-produce-card-${itemKey}`}
+                            className="dash-card"
+                            style={{
+                              border: "1.5px solid #e2e8f0",
+                              borderRadius: "14px",
+                              padding: "18px",
+                              background: "#ffffff",
+                              boxShadow: "0 4px 6px -1px rgba(0, 0, 0, 0.05), 0 2px 4px -2px rgba(0, 0, 0, 0.05)",
+                              display: "flex",
+                              flexDirection: "column",
+                              justifyContent: "space-between",
+                              transition: "transform 0.2s, box-shadow 0.2s",
+                            }}
+                          >
+                            <div>
+                              {/* Top row: Crop name + Status Badge */}
+                              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", marginBottom: "8px" }}>
+                                <div>
+                                  <h3 style={{ fontSize: "1.25rem", fontWeight: 800, color: "#0f172a", margin: 0 }}>
+                                    {item.cropName}
+                                  </h3>
+                                  {item.variety ? (
+                                    <span style={{ fontSize: "0.85rem", color: "#64748b", fontWeight: 500 }}>
+                                      Variety: <em>{item.variety}</em>
+                                    </span>
+                                  ) : null}
+                                </div>
+                                <span
+                                  className="dash-badge"
+                                  style={{
+                                    background: "#dcfce7",
+                                    color: "#166534",
+                                    fontWeight: 700,
+                                    fontSize: "0.75rem",
+                                    padding: "3px 8px",
+                                    borderRadius: "8px",
+                                    textTransform: "uppercase",
+                                    letterSpacing: "0.5px",
+                                  }}
+                                >
+                                  ● {item.availability || item.status || "available"}
+                                </span>
+                              </div>
+
+                              {/* Price & Quantity Highlight Banner */}
+                              <div
+                                style={{
+                                  background: "linear-gradient(135deg, #f0fdf4 0%, #ecfdf5 100%)",
+                                  border: "1px solid #bbf7d0",
+                                  borderRadius: "10px",
+                                  padding: "10px 14px",
+                                  margin: "10px 0 14px 0",
+                                  display: "flex",
+                                  justifyContent: "space-between",
+                                  alignItems: "center",
+                                }}
+                              >
+                                <div>
+                                  <span style={{ fontSize: "0.75rem", color: "#15803d", fontWeight: 600, display: "block" }}>
+                                    AVAILABLE QUANTITY
+                                  </span>
+                                  <strong style={{ fontSize: "1.15rem", color: "#166534" }}>
+                                    {item.quantity} <span style={{ fontSize: "0.9rem", fontWeight: 600 }}>{item.unit}</span>
+                                  </strong>
+                                </div>
+                                <div style={{ textAlign: "right" }}>
+                                  <span style={{ fontSize: "0.75rem", color: "#15803d", fontWeight: 600, display: "block" }}>
+                                    EXPECTED PRICE
+                                  </span>
+                                  <strong style={{ fontSize: "1.15rem", color: "#166534" }}>
+                                    {formatINR(item.price ?? item.expectedPrice)}
+                                    <span style={{ fontSize: "0.8rem", fontWeight: 500 }}>/{item.unit}</span>
+                                  </strong>
+                                </div>
+                              </div>
+
+                              {/* Key Details Grid */}
+                              <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "8px", fontSize: "0.85rem", color: "#334155", marginBottom: "14px" }}>
+                                <div style={{ background: "#f8fafc", padding: "8px", borderRadius: "8px", border: "1px solid #f1f5f9" }}>
+                                  <span style={{ color: "#64748b", fontSize: "0.72rem", display: "block", fontWeight: 600 }}>Quality Grades</span>
+                                  <div style={{ fontSize: "0.78rem", lineHeight: "1.3", marginTop: "2px" }}>
+                                    <div>👨‍🌾 <strong>Farmer:</strong> {formatGradeDisplay(item.farmerDeclaredGrade || item.qualityGrade || "B")}</div>
+                                    <div style={{ marginTop: "2px", color: (item.aiQualityGrade && item.aiQualityGrade !== "Not Inspected") ? "#166534" : "#64748b" }}>
+                                      🤖 <strong>AI:</strong> {formatGradeDisplay(item.aiQualityGrade || item.aiAssessment?.grade || "Not Inspected")}
+                                    </div>
+                                    {(item.aiQualityGrade && item.aiQualityGrade !== "Not Inspected") ? (
+                                      <span
+                                        style={{
+                                          display: "inline-block",
+                                          marginTop: "3px",
+                                          fontSize: "0.68rem",
+                                          padding: "1px 5px",
+                                          borderRadius: "4px",
+                                          fontWeight: 700,
+                                          background: (item.aiAssessment?.status === "Verified" || String(item.farmerDeclaredGrade || item.qualityGrade).replace(/^grade\s*/i, "").toUpperCase() === String(item.aiQualityGrade).replace(/^grade\s*/i, "").toUpperCase()) ? "#dcfce7" : "#fef3c7",
+                                          color: (item.aiAssessment?.status === "Verified" || String(item.farmerDeclaredGrade || item.qualityGrade).replace(/^grade\s*/i, "").toUpperCase() === String(item.aiQualityGrade).replace(/^grade\s*/i, "").toUpperCase()) ? "#166534" : "#92400e",
+                                          border: `1px solid ${(item.aiAssessment?.status === "Verified" || String(item.farmerDeclaredGrade || item.qualityGrade).replace(/^grade\s*/i, "").toUpperCase() === String(item.aiQualityGrade).replace(/^grade\s*/i, "").toUpperCase()) ? "#86efac" : "#fcd34d"}`,
+                                        }}
+                                      >
+                                        {(item.aiAssessment?.status === "Verified" || String(item.farmerDeclaredGrade || item.qualityGrade).replace(/^grade\s*/i, "").toUpperCase() === String(item.aiQualityGrade).replace(/^grade\s*/i, "").toUpperCase()) ? "✅ Verified" : "⚠️ Mismatch"}
+                                      </span>
+                                    ) : (
+                                      <span style={{ display: "inline-block", marginTop: "3px", fontSize: "0.68rem", padding: "1px 5px", borderRadius: "4px", background: "#f1f5f9", color: "#64748b", border: "1px solid #cbd5e1" }}>
+                                        ⏳ Not Inspected
+                                      </span>
+                                    )}
+                                  </div>
+                                </div>
+                                <div style={{ background: "#f8fafc", padding: "8px", borderRadius: "8px" }}>
+                                  <span style={{ color: "#64748b", fontSize: "0.75rem", display: "block" }}>Location</span>
+                                  <strong style={{ whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", display: "block" }}>
+                                    📍 {item.location || "Farm Direct"}
+                                  </strong>
+                                </div>
+                                <div style={{ background: "#f8fafc", padding: "8px", borderRadius: "8px" }}>
+                                  <span style={{ color: "#64748b", fontSize: "0.75rem", display: "block" }}>Harvest Date</span>
+                                  <strong>{harvestFormatted ? `📅 ${harvestFormatted}` : "Ready / Immediate"}</strong>
+                                </div>
+                                <div style={{ background: "#f8fafc", padding: "8px", borderRadius: "8px" }}>
+                                  <span style={{ color: "#64748b", fontSize: "0.75rem", display: "block" }}>Published</span>
+                                  <strong>🕒 {publishedFormatted}</strong>
+                                </div>
+                              </div>
+
+                              {/* Farmer Info */}
+                              <div style={{ display: "flex", alignItems: "center", gap: "8px", padding: "8px 10px", background: "#f1f5f9", borderRadius: "8px", marginBottom: "14px", fontSize: "0.82rem" }}>
+                                <span style={{ fontSize: "1.1rem" }}>👨‍🌾</span>
+                                <div style={{ overflow: "hidden" }}>
+                                  <span style={{ color: "#475569", fontWeight: 600, display: "block" }}>
+                                    {item.farmerName || "Verified Farmer"}
+                                  </span>
+                                  {item.farmerMobile ? (
+                                    <span style={{ color: "#64748b", fontSize: "0.75rem" }}>
+                                      📞 {item.farmerMobile}
+                                    </span>
+                                  ) : null}
+                                </div>
+                              </div>
+
+                              {/* Additional Notes */}
+                              {item.additionalNotes ? (
+                                <div
+                                  style={{
+                                    background: "#fffbeb",
+                                    border: "1px solid #fde68a",
+                                    borderRadius: "8px",
+                                    padding: "8px 10px",
+                                    marginBottom: "14px",
+                                    fontSize: "0.82rem",
+                                    color: "#78350f",
+                                  }}
+                                >
+                                  <span style={{ fontWeight: 700, display: "block", marginBottom: "2px" }}>📝 Additional Notes</span>
+                                  <span>{item.additionalNotes}</span>
+                                </div>
+                              ) : null}
+
+                              {/* Crop Short Video Player (When available) */}
+                              {(item.videoUrl || item.cropVideoUrl) ? (
+                                <div
+                                  id={`card-crop-video-${itemKey}`}
+                                  style={{
+                                    marginBottom: "14px",
+                                    borderRadius: "10px",
+                                    overflow: "hidden",
+                                    border: "1.5px solid #86efac",
+                                    background: "#000",
+                                  }}
+                                >
+                                  <div
+                                    style={{
+                                      background: "linear-gradient(135deg, #166534, #15803d)",
+                                      color: "#fff",
+                                      padding: "4px 10px",
+                                      fontSize: "0.75rem",
+                                      fontWeight: 700,
+                                      display: "flex",
+                                      alignItems: "center",
+                                      justifyContent: "space-between",
+                                    }}
+                                  >
+                                    <span>🎥 Farm Crop Video (30s)</span>
+                                    <span style={{ fontSize: "0.7rem", background: "rgba(255,255,255,0.2)", padding: "1px 6px", borderRadius: "4px" }}>
+                                      Direct from Field
+                                    </span>
+                                  </div>
+                                  <video
+                                    src={item.videoUrl || item.cropVideoUrl}
+                                    controls
+                                    playsInline
+                                    preload="metadata"
+                                    style={{
+                                      width: "100%",
+                                      maxHeight: "180px",
+                                      display: "block",
+                                      backgroundColor: "#000",
+                                    }}
+                                  />
+                                </div>
+                              ) : null}
+                            </div>
+
+                            {/* Actions */}
+                            <div style={{ display: "flex", gap: "8px", marginTop: "8px", flexWrap: "wrap" }}>
+                              <button
+                                type="button"
+                                id={`btn-buy-fp-${itemKey}`}
+                                className="btn btn-primary btn-sm"
+                                style={{ flex: 1, minWidth: "150px", background: "linear-gradient(135deg, #16a34a, #15803d)", border: "none", fontWeight: 700 }}
+                                onClick={() => setOrderModalProduce(item)}
+                              >
+                                🛒 Buy / Place Order
+                              </button>
+                              <button
+                                type="button"
+                                id={`btn-talk-farmer-${itemKey}`}
+                                className="btn btn-outline btn-sm"
+                                style={{ flex: 1, minWidth: "150px" }}
+                                onClick={() => setSlotRequestProduceItem(item)}
+                              >
+                                🤝 Talk to Farmer
+                              </button>
+                              <button
+                                type="button"
+                                id={`btn-contract-fp-${itemKey}`}
+                                className="btn btn-outline btn-sm"
+                                style={{ flex: 1, minWidth: "130px" }}
+                                onClick={() => handleBookFarmerProduce(item)}
+                              >
+                                📝 Pre-Book Contract
+                              </button>
+                              <button
+                                type="button"
+                                id={`btn-cluster-fp-${itemKey}`}
+                                className="btn btn-outline btn-sm"
+                                style={{ flex: 1, minWidth: "100px" }}
+                                onClick={() => handleAddFarmerProduceToCluster(item)}
+                              >
+                                📦 Add Cluster
+                              </button>
+                              <button
+                                type="button"
+                                id={`btn-detail-fp-${itemKey}`}
+                                className="btn btn-outline btn-sm"
+                                style={{ padding: "6px 10px" }}
+                                onClick={() => setFpDetailModalItem(item)}
+                                title="View Full Details"
+                              >
+                                🔍 Details
+                              </button>
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  )}
+                </section>
+
+                {/* Produce Detail Modal */}
+                {fpDetailModalItem && (
+                  <div
+                    id="fp-detail-modal"
+                    style={{
+                      position: "fixed",
+                      top: 0,
+                      left: 0,
+                      right: 0,
+                      bottom: 0,
+                      background: "rgba(15, 23, 42, 0.6)",
+                      backdropFilter: "blur(4px)",
+                      display: "flex",
+                      alignItems: "center",
+                      justifyContent: "center",
+                      zIndex: 1000,
+                      padding: "20px",
+                    }}
+                    onClick={() => setFpDetailModalItem(null)}
+                  >
+                    <div
+                      className="dash-card"
+                      style={{
+                        background: "#fff",
+                        borderRadius: "16px",
+                        maxWidth: "520px",
+                        width: "100%",
+                        padding: "24px",
+                        boxShadow: "0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 10px 10px -5px rgba(0, 0, 0, 0.04)",
+                        maxHeight: "90vh",
+                        overflowY: "auto",
+                      }}
+                      onClick={(e) => e.stopPropagation()}
+                    >
+                      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", marginBottom: "16px" }}>
+                        <div>
+                          <h2 style={{ margin: 0, fontSize: "1.4rem", color: "#0f172a" }}>
+                            {fpDetailModalItem.cropName}
+                          </h2>
+                          {fpDetailModalItem.variety ? (
+                            <p style={{ margin: "2px 0 0 0", color: "#64748b" }}>Variety: {fpDetailModalItem.variety}</p>
+                          ) : null}
+                        </div>
+                        <button
+                          type="button"
+                          className="btn btn-outline btn-sm"
+                          onClick={() => setFpDetailModalItem(null)}
+                          style={{ borderRadius: "50%", width: "32px", height: "32px", padding: 0, display: "flex", alignItems: "center", justifyContent: "center" }}
+                        >
+                          ✕
+                        </button>
+                      </div>
+
+                      <div style={{ display: "grid", gap: "10px", fontSize: "0.9rem", color: "#334155", marginBottom: "20px" }}>
+                        <div style={{ display: "flex", justifyContent: "space-between", padding: "8px 0", borderBottom: "1px solid #f1f5f9" }}>
+                          <span style={{ color: "#64748b" }}>Produce ID</span>
+                          <code style={{ background: "#f1f5f9", padding: "2px 6px", borderRadius: "4px" }}>
+                            {fpDetailModalItem.produceId || fpDetailModalItem.id || fpDetailModalItem._id}
+                          </code>
+                        </div>
+                        <div style={{ display: "flex", justifyContent: "space-between", padding: "8px 0", borderBottom: "1px solid #f1f5f9" }}>
+                          <span style={{ color: "#64748b" }}>Farmer / Seller ID</span>
+                          <code style={{ background: "#f1f5f9", padding: "2px 6px", borderRadius: "4px" }}>
+                            {fpDetailModalItem.farmerId || fpDetailModalItem.sellerId}
+                          </code>
+                        </div>
+                        <div style={{ display: "flex", justifyContent: "space-between", padding: "8px 0", borderBottom: "1px solid #f1f5f9" }}>
+                          <span style={{ color: "#64748b" }}>Available Quantity</span>
+                          <strong>{fpDetailModalItem.quantity} {fpDetailModalItem.unit}</strong>
+                        </div>
+                        <div style={{ display: "flex", justifyContent: "space-between", padding: "8px 0", borderBottom: "1px solid #f1f5f9" }}>
+                          <span style={{ color: "#64748b" }}>Expected Price</span>
+                          <strong style={{ color: "#166534" }}>{formatINR(fpDetailModalItem.price ?? fpDetailModalItem.expectedPrice)} / {fpDetailModalItem.unit}</strong>
+                        </div>
+                        <div style={{ display: "grid", gap: "6px", padding: "10px", background: "#f8fafc", borderRadius: "8px", border: "1px solid #e2e8f0" }}>
+                          <div style={{ fontWeight: 700, fontSize: "0.85rem", color: "#334155", display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+                            <span>🏅 Quality Assessment Breakdown</span>
+                            {(fpDetailModalItem.aiQualityGrade && fpDetailModalItem.aiQualityGrade !== "Not Inspected") ? (
+                              <span
+                                style={{
+                                  fontSize: "0.72rem",
+                                  padding: "2px 8px",
+                                  borderRadius: "4px",
+                                  fontWeight: 700,
+                                  background: (fpDetailModalItem.aiAssessment?.status === "Verified" || String(fpDetailModalItem.farmerDeclaredGrade || fpDetailModalItem.qualityGrade).replace(/^grade\s*/i, "").toUpperCase() === String(fpDetailModalItem.aiQualityGrade).replace(/^grade\s*/i, "").toUpperCase()) ? "#dcfce7" : "#fef3c7",
+                                  color: (fpDetailModalItem.aiAssessment?.status === "Verified" || String(fpDetailModalItem.farmerDeclaredGrade || fpDetailModalItem.qualityGrade).replace(/^grade\s*/i, "").toUpperCase() === String(fpDetailModalItem.aiQualityGrade).replace(/^grade\s*/i, "").toUpperCase()) ? "#166534" : "#92400e",
+                                  border: `1px solid ${(fpDetailModalItem.aiAssessment?.status === "Verified" || String(fpDetailModalItem.farmerDeclaredGrade || fpDetailModalItem.qualityGrade).replace(/^grade\s*/i, "").toUpperCase() === String(fpDetailModalItem.aiQualityGrade).replace(/^grade\s*/i, "").toUpperCase()) ? "#86efac" : "#fcd34d"}`,
+                                }}
+                              >
+                                {(fpDetailModalItem.aiAssessment?.status === "Verified" || String(fpDetailModalItem.farmerDeclaredGrade || fpDetailModalItem.qualityGrade).replace(/^grade\s*/i, "").toUpperCase() === String(fpDetailModalItem.aiQualityGrade).replace(/^grade\s*/i, "").toUpperCase()) ? "✅ Verified" : "⚠️ Mismatch"}
+                              </span>
+                            ) : (
+                              <span style={{ fontSize: "0.72rem", padding: "2px 8px", borderRadius: "4px", background: "#f1f5f9", color: "#64748b", border: "1px solid #cbd5e1" }}>
+                                ⏳ Not Inspected
+                              </span>
+                            )}
+                          </div>
+                          <div style={{ display: "flex", justifyContent: "space-between", fontSize: "0.85rem", padding: "4px 0", borderBottom: "1px solid #edf2f7" }}>
+                            <span style={{ color: "#64748b" }}>👨‍🌾 Farmer Declared Grade</span>
+                            <strong>{formatGradeDisplay(fpDetailModalItem.farmerDeclaredGrade || fpDetailModalItem.qualityGrade || "Grade B")}</strong>
+                          </div>
+                          <div style={{ display: "flex", justifyContent: "space-between", fontSize: "0.85rem", padding: "4px 0" }}>
+                            <span style={{ color: "#64748b" }}>🤖 AI Quality Assessment</span>
+                            <strong style={{ color: (fpDetailModalItem.aiQualityGrade && fpDetailModalItem.aiQualityGrade !== "Not Inspected") ? "#166534" : "#64748b" }}>
+                              {formatGradeDisplay(fpDetailModalItem.aiQualityGrade || fpDetailModalItem.aiAssessment?.grade || "Not Inspected")}
+                            </strong>
+                          </div>
+                          {fpDetailModalItem.aiAssessment?.analysis && (
+                            <div style={{ fontSize: "0.8rem", color: "#475569", background: "#ffffff", padding: "6px 8px", borderRadius: "6px", border: "1px solid #e2e8f0", marginTop: "2px" }}>
+                              <strong>AI Visual Analysis:</strong> {fpDetailModalItem.aiAssessment.analysis}
+                            </div>
+                          )}
+                        </div>
+                        <div style={{ display: "flex", justifyContent: "space-between", padding: "8px 0", borderBottom: "1px solid #f1f5f9" }}>
+                          <span style={{ color: "#64748b" }}>Location</span>
+                          <strong>📍 {fpDetailModalItem.location || "Farm Direct"}</strong>
+                        </div>
+                        <div style={{ display: "flex", justifyContent: "space-between", padding: "8px 0", borderBottom: "1px solid #f1f5f9" }}>
+                          <span style={{ color: "#64748b" }}>Harvest Date</span>
+                          <strong>{fpDetailModalItem.harvestDate ? new Date(fpDetailModalItem.harvestDate).toLocaleDateString() : "Ready / Immediate"}</strong>
+                        </div>
+                        <div style={{ display: "flex", justifyContent: "space-between", padding: "8px 0", borderBottom: "1px solid #f1f5f9" }}>
+                          <span style={{ color: "#64748b" }}>Status / Availability</span>
+                          <span className="dash-badge" style={{ background: "#dcfce7", color: "#166534" }}>
+                            {fpDetailModalItem.status || "available"}
+                          </span>
+                        </div>
+                        <div style={{ display: "flex", justifyContent: "space-between", padding: "8px 0", borderBottom: "1px solid #f1f5f9" }}>
+                          <span style={{ color: "#64748b" }}>Farmer Name</span>
+                          <strong>👨‍🌾 {fpDetailModalItem.farmerName || "Verified Farmer"}</strong>
+                        </div>
+                        {fpDetailModalItem.farmerMobile ? (
+                          <div style={{ display: "flex", justifyContent: "space-between", padding: "8px 0", borderBottom: "1px solid #f1f5f9" }}>
+                            <span style={{ color: "#64748b" }}>Farmer Contact</span>
+                            <strong>📞 {fpDetailModalItem.farmerMobile}</strong>
+                          </div>
+                        ) : null}
+
+                        {/* Crop Video in Modal (if available) */}
+                        {(fpDetailModalItem.videoUrl || fpDetailModalItem.cropVideoUrl) ? (
+                          <div
+                            id="modal-crop-video-container"
+                            style={{
+                              marginTop: "8px",
+                              borderRadius: "10px",
+                              overflow: "hidden",
+                              border: "1.5px solid #86efac",
+                              background: "#000",
+                            }}
+                          >
+                            <div style={{ background: "linear-gradient(135deg, #166534, #15803d)", color: "#fff", padding: "6px 12px", fontSize: "0.8rem", fontWeight: 700 }}>
+                              🎥 Verified Crop Video Recorded by Farmer (Max 30s)
+                            </div>
+                            <video
+                              id="modal-crop-video-player"
+                              src={fpDetailModalItem.videoUrl || fpDetailModalItem.cropVideoUrl}
+                              controls
+                              playsInline
+                              preload="metadata"
+                              style={{ width: "100%", maxHeight: "240px", display: "block", backgroundColor: "#000" }}
+                            />
+                          </div>
+                        ) : null}
+                      </div>
+
+                      <div style={{ display: "flex", gap: "10px", flexWrap: "wrap" }}>
+                        <button
+                          type="button"
+                          id="btn-modal-buy-produce"
+                          className="btn btn-primary"
+                          style={{ flex: 1, minWidth: 160, background: "linear-gradient(135deg, #16a34a, #15803d)", border: "none", fontWeight: 700 }}
+                          onClick={() => {
+                            const item = fpDetailModalItem;
+                            setFpDetailModalItem(null);
+                            setOrderModalProduce(item);
+                          }}
+                        >
+                          🛒 Buy / Place Order
+                        </button>
+                        <button
+                          type="button"
+                          className="btn btn-primary"
+                          style={{ flex: 1, minWidth: 160, background: "linear-gradient(135deg, #0284c7, #0369a1)", border: "none" }}
+                          onClick={() => {
+                            const item = fpDetailModalItem;
+                            setFpDetailModalItem(null);
+                            setInspectionMsg("");
+                            setInspectionModalItem(item);
+                          }}
+                        >
+                          🎥 {t("inspBookInspectionShort")}
+                        </button>
+                        <button
+                          type="button"
+                          className="btn btn-outline"
+                          style={{ flex: 1, minWidth: 140 }}
+                          onClick={() => {
+                            const item = fpDetailModalItem;
+                            setFpDetailModalItem(null);
+                            handleBookFarmerProduce(item);
+                          }}
+                        >
+                          🤝 Pre-Book Contract
+                        </button>
+                        <button
+                          type="button"
+                          className="btn btn-outline"
+                          onClick={() => setFpDetailModalItem(null)}
+                        >
+                          Close
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                )}
+
+                {inspectionMsg && (
+                  <div
+                    className="form-ok"
+                    style={{ marginTop: 16, padding: "12px 14px", borderRadius: 10, background: "#dcfce7", color: "#166534", fontWeight: 600, display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10, flexWrap: "wrap" }}
+                  >
+                    <span>🎥 {inspectionMsg}</span>
+                    <Link to="/buyer/inspections" className="btn btn-primary btn-sm" style={{ textDecoration: "none", whiteSpace: "nowrap" }}>
+                      {t("inspBackToBookings")}
+                    </Link>
+                  </div>
+                )}
+
+                {inspectionModalItem && (
+                  <InspectionBookingModal
+                    item={inspectionModalItem}
+                    buyerRole="wholesaler"
+                    onClose={() => { setInspectionModalItem(null); setInspectionMsg(""); }}
+                    onBooked={(booking) => {
+                      setInspectionModalItem(null);
+                      setInspectionMsg(
+                        `Inspection for "${booking.cropName}" booked for ${new Date(booking.bookingDate).toLocaleDateString("en-IN")}. Waiting for farmer confirmation.`
+                      );
+                    }}
+                  />
+                )}
+
+                {slotRequestProduceItem && (
+                  <WholesalerSlotRequestModal
+                    produce={slotRequestProduceItem}
+                    onClose={() => setSlotRequestProduceItem(null)}
+                    onSuccess={(data) => {
+                      setSlotRequestProduceItem(null);
+                      setInspectionMsg(`Communication slot requested with farmer for "${data.slot?.startTime || "selected time"}"!`);
+                      fetchFarmerProduce();
+                    }}
+                  />
+                )}
+              </>
+            )}
+
             {/* ─────────────────────────────────────────────────────────────
                 1. Reverse Demand RFQ / Post Requirement
                ───────────────────────────────────────────────────────────── */}
@@ -2421,7 +3292,10 @@ export default function BuyerDashboard() {
                 5. Dedicated Escrow & Advance Payments Hub
                ───────────────────────────────────────────────────────────── */}
             {selectedFeature === "payments" && (
-              <section className="dash-section" id="wholesaler-payments-view">
+              <div style={{ display: "flex", flexDirection: "column", gap: "24px" }}>
+                <PaymentAccountsManager userRole="buyer" />
+
+                <section className="dash-section" id="wholesaler-payments-view">
                 <div className="dash-section-head">
                   <span className="dash-section-icon" aria-hidden="true">
                     💳
@@ -2498,6 +3372,352 @@ export default function BuyerDashboard() {
                   )}
                 </div>
               </section>
+            </div>
+            )}
+
+            {/* ─────────────────────────────────────────────────────────────
+                6. My Orders & Purchases (Real-time MongoDB Order Requests)
+               ───────────────────────────────────────────────────────────── */}
+            {selectedFeature === "my_orders" && (
+              <section className="dash-section" id="buyer-orders-section">
+                <div className="dash-section-head" style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "12px" }}>
+                  <div style={{ display: "flex", alignItems: "center", gap: "10px" }}>
+                    <span className="dash-section-icon" aria-hidden="true">
+                      🛒
+                    </span>
+                    <div>
+                      <h2>My Order Requests &amp; Purchases</h2>
+                      <p className="dash-note" style={{ margin: 0 }}>
+                        Real-time orders placed with farmers across the marketplace.
+                      </p>
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    id="btn-refresh-buyer-orders"
+                    className="btn btn-outline btn-sm"
+                    onClick={fetchBuyerOrders}
+                    disabled={buyerOrdersLoading}
+                  >
+                    🔄 {buyerOrdersLoading ? "Loading..." : "Refresh Orders"}
+                  </button>
+                </div>
+
+                {buyerOrdersError && (
+                  <div className="form-error" style={{ marginBottom: "16px" }}>
+                    ⚠️ {buyerOrdersError}
+                  </div>
+                )}
+
+                {buyerOrdersLoading ? (
+                  <div className="dash-empty" style={{ padding: "40px 20px" }}>
+                    <div className="loading-spinner" style={{ margin: "0 auto 12px auto" }} />
+                    <p style={{ fontWeight: 600, color: "#475569" }}>Loading your orders from database...</p>
+                  </div>
+                ) : buyerOrders.length === 0 ? (
+                  <div className="dash-empty" id="buyer-orders-empty" style={{ padding: "40px 20px" }}>
+                    <span style={{ fontSize: "2.5rem", display: "block", marginBottom: "8px" }}>🛒</span>
+                    <p style={{ fontWeight: 700, fontSize: "1.1rem", color: "#1e293b", marginBottom: "4px" }}>
+                      No Orders Placed Yet
+                    </p>
+                    <p style={{ color: "#64748b", fontSize: "0.9rem", marginBottom: "12px" }}>
+                      Browse live farmer produce listings to place bulk order requests.
+                    </p>
+                    <button
+                      type="button"
+                      className="btn btn-primary btn-sm"
+                      onClick={() => {
+                        setSelectedFeature("farmer_produce");
+                        fetchFarmerProduce();
+                      }}
+                    >
+                      Browse Farmer Produce →
+                    </button>
+                  </div>
+                ) : (
+                  <div className="dash-list" id="buyer-orders-list">
+                    {buyerOrders.map((ord) => {
+                      const ordId = ord.orderNumber || ord.orderId || ord.id || ord._id;
+                      const status = ord.status || ord.orderStatus || "ORDER_REQUESTED";
+                      const crop = ord.crop || ord.cropName || (ord.items?.[0]?.cropName) || "Produce";
+                      const qty = ord.quantity ? `${ord.quantity} ${ord.unit || "kg"}` : (ord.items?.[0] ? `${ord.items[0].quantity} ${ord.items[0].unit}` : "—");
+                      const totalAmt = ord.totalAmount ?? ord.totalPrice ?? (ord.items?.[0]?.lineTotal);
+                      const farmerName = ord.sellerId?.name || ord.farmerId?.name || "Verified Farmer";
+                      const dateStr = ord.createdAt ? new Date(ord.createdAt).toLocaleString("en-IN") : "Recently";
+
+                      return (
+                        <div
+                          key={ordId}
+                          id={`buyer-order-row-${ordId}`}
+                          className="dash-row"
+                          style={{
+                            flexDirection: "column",
+                            alignItems: "stretch",
+                            padding: "16px",
+                            border: "1.5px solid #e2e8f0",
+                            borderRadius: "12px",
+                            background: "#ffffff",
+                            marginBottom: "12px",
+                          }}
+                        >
+                          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "8px" }}>
+                            <div>
+                              <div style={{ display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap" }}>
+                                <strong style={{ fontSize: "1.05rem", color: "#0f172a" }}>🌾 {crop}</strong>
+                                <span
+                                  className="dash-badge"
+                                  style={{
+                                    background:
+                                      status === "ORDER_REQUESTED"
+                                        ? "#dbeafe"
+                                        : status === "ORDER_DECLINED" || status === "cancelled"
+                                        ? "#fee2e2"
+                                        : "#dcfce7",
+                                    color:
+                                      status === "ORDER_REQUESTED"
+                                        ? "#1e40af"
+                                        : status === "ORDER_DECLINED" || status === "cancelled"
+                                        ? "#991b1b"
+                                        : "#166534",
+                                    border:
+                                      status === "ORDER_REQUESTED"
+                                        ? "1px solid #93c5fd"
+                                        : status === "ORDER_DECLINED" || status === "cancelled"
+                                        ? "1px solid #fca5a5"
+                                        : "1px solid #86efac",
+                                    fontWeight: 700,
+                                    fontSize: "0.78rem",
+                                    padding: "2px 8px",
+                                  }}
+                                >
+                                  ● {status}
+                                </span>
+                              </div>
+                              <div style={{ fontSize: "0.82rem", color: "#64748b", marginTop: "4px" }}>
+                                <span>Order Ref: <code style={{ background: "#f1f5f9", padding: "1px 6px", borderRadius: "4px" }}>{ordId}</code></span>
+                                <span style={{ marginLeft: "10px" }}>👨‍🌾 Farmer: <strong>{farmerName}</strong></span>
+                                <span style={{ marginLeft: "10px" }}>🕒 {dateStr}</span>
+                              </div>
+                            </div>
+
+                            <div style={{ textAlign: "right" }}>
+                              <span style={{ fontSize: "0.8rem", color: "#64748b", display: "block" }}>
+                                Total: {qty}
+                              </span>
+                              <strong style={{ fontSize: "1.15rem", color: "#166534" }}>
+                                ₹{Number(totalAmt || 0).toLocaleString("en-IN")}
+                              </strong>
+                            </div>
+                          </div>
+
+                          {/* Phase 3: Contact Farmer via in-platform Chat, Voice, Video on ORDER_CONFIRMED */}
+                          {["ORDER_CONFIRMED", "CONFIRMED", "ASSIGNED", "IN_TRANSIT", "OUT_FOR_DELIVERY", "DELIVERED", "COMPLETED"].includes(String(status).toUpperCase()) && (
+                            <div style={{ marginTop: "12px", paddingTop: "10px", borderTop: "1px dashed #e2e8f0", display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: "8px" }}>
+                              <div style={{ fontSize: "0.8rem", color: "#166534", fontWeight: 600, display: "flex", alignItems: "center", gap: "6px" }}>
+                                <span>🔒</span>
+                                <span>Direct Contact (Private In-Platform)</span>
+                              </div>
+                              <div style={{ display: "flex", gap: "8px" }}>
+                                <button
+                                  type="button"
+                                  id={`btn-chat-order-${ordId}`}
+                                  className="btn btn-outline btn-sm"
+                                  style={{ fontSize: "12px", padding: "5px 12px", color: "#047857", borderColor: "#a7f3d0", background: "#f0fdf4", fontWeight: 700 }}
+                                  onClick={() => {
+                                    setContactModalOrder(ordId);
+                                    setContactModalTab("chat");
+                                  }}
+                                >
+                                  💬 Chat
+                                </button>
+                                <button
+                                  type="button"
+                                  id={`btn-voice-order-${ordId}`}
+                                  className="btn btn-outline btn-sm"
+                                  style={{ fontSize: "12px", padding: "5px 12px", color: "#047857", borderColor: "#a7f3d0", background: "#f0fdf4", fontWeight: 700 }}
+                                  onClick={() => {
+                                    setContactModalOrder(ordId);
+                                    setContactModalTab("voice");
+                                  }}
+                                >
+                                  📞 Voice Call
+                                </button>
+                                <button
+                                  type="button"
+                                  id={`btn-video-order-${ordId}`}
+                                  className="btn btn-outline btn-sm"
+                                  style={{ fontSize: "12px", padding: "5px 12px", color: "#047857", borderColor: "#a7f3d0", background: "#f0fdf4", fontWeight: 700 }}
+                                  onClick={() => {
+                                    setContactModalOrder(ordId);
+                                    setContactModalTab("video");
+                                  }}
+                                >
+                                  🎥 Video Call
+                                </button>
+                              </div>
+                            </div>
+                          )}
+
+                          {/* Phase 4: Order Payment / Advance Action */}
+                          <div style={{ marginTop: "12px", paddingTop: "10px", borderTop: "1px dashed #e2e8f0", display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: "8px" }}>
+                            <div style={{ fontSize: "0.82rem" }}>
+                              {status === "PAYMENT_CONFIRMED" || ord.paymentStatus === "paid" ? (
+                                <span style={{ color: "#166534", fontWeight: 700, display: "flex", alignItems: "center", gap: "5px" }}>
+                                  <span>✅</span>
+                                  <span>Payment Confirmed ({formatINR(totalAmt)})</span>
+                                </span>
+                              ) : ["ORDER_CONFIRMED", "CONFIRMED", "PAYMENT_PENDING"].includes(String(status).toUpperCase()) ? (
+                                <span style={{ color: "#1e40af", fontWeight: 600 }}>
+                                  Order accepted. Ready for secure payment.
+                                </span>
+                              ) : (
+                                <span style={{ color: "#64748b" }}>
+                                  Payment unlocks once farmer accepts the order request.
+                                </span>
+                              )}
+                            </div>
+
+                            {["ORDER_CONFIRMED", "CONFIRMED", "PAYMENT_PENDING"].includes(String(status).toUpperCase()) && status !== "PAYMENT_CONFIRMED" && ord.paymentStatus !== "paid" && (
+                              <button
+                                type="button"
+                                id={`btn-pay-order-${ordId}`}
+                                className="btn btn-primary btn-sm"
+                                style={{
+                                  background: "linear-gradient(135deg, #16a34a, #15803d)",
+                                  borderColor: "#16a34a",
+                                  fontWeight: 700,
+                                  fontSize: "12.5px",
+                                  padding: "6px 14px",
+                                  color: "#ffffff",
+                                  boxShadow: "0 2px 6px rgba(22, 163, 74, 0.2)",
+                                }}
+                                onClick={() => handlePayOrder(ord)}
+                              >
+                                💳 Pay Order ({formatINR(totalAmt)})
+                              </button>
+                            )}
+                          </div>
+
+                          {/* Phase 5 & 6: Logistics Status on Confirmed/Paid Order */}
+                          {["PAYMENT_CONFIRMED", "ORDER_CONFIRMED", "CONFIRMED", "LOGISTICS_REQUESTED", "LOGISTICS_CONFIRMED", "LOGISTICS_DECLINED", "ASSIGNED", "IN_TRANSIT", "OUT_FOR_DELIVERY", "DELIVERED", "COMPLETED"].includes(String(status).toUpperCase()) && (
+                            <div style={{ marginTop: "12px", paddingTop: "10px", borderTop: "1px dashed #e2e8f0", display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: "8px" }}>
+                              <div style={{ fontSize: "0.82rem" }}>
+                                {String(status).toUpperCase() === "LOGISTICS_CONFIRMED" || ord.deliveryStatus === "LOGISTICS_CONFIRMED" ? (
+                                  <div style={{ display: "flex", alignItems: "center", gap: "10px", flexWrap: "wrap" }}>
+                                    <span style={{ color: "#166534", fontWeight: 700, display: "flex", alignItems: "center", gap: "5px" }}>
+                                      <span>✅</span>
+                                      <span>Logistics Confirmed (Booking ID: {ord.logisticsBooking?.bookingId || ord.shipmentId || "SH-CONFIRMED"})</span>
+                                    </span>
+                                    <div style={{ display: "flex", gap: "6px" }}>
+                                      <button
+                                        type="button"
+                                        id={`btn-chat-driver-${ordId}`}
+                                        className="btn btn-outline btn-sm"
+                                        style={{ fontSize: "11.5px", padding: "3px 8px", color: "#1d4ed8", borderColor: "#bfdbfe", background: "#eff6ff", fontWeight: 700 }}
+                                        onClick={() => {
+                                          setContactModalOrder(ordId);
+                                          setContactModalTab("chat");
+                                          setContactModalRole("logistics");
+                                        }}
+                                      >
+                                        💬 Chat Driver
+                                      </button>
+                                      <button
+                                        type="button"
+                                        id={`btn-call-driver-${ordId}`}
+                                        className="btn btn-outline btn-sm"
+                                        style={{ fontSize: "11.5px", padding: "3px 8px", color: "#1d4ed8", borderColor: "#bfdbfe", background: "#eff6ff", fontWeight: 700 }}
+                                        onClick={() => {
+                                          setContactModalOrder(ordId);
+                                          setContactModalTab("voice");
+                                          setContactModalRole("logistics");
+                                        }}
+                                      >
+                                        📞 Call Driver
+                                      </button>
+                                    </div>
+                                  </div>
+                                ) : String(status).toUpperCase() === "LOGISTICS_DECLINED" || ord.deliveryStatus === "LOGISTICS_DECLINED" ? (
+                                  <span style={{ color: "#dc2626", fontWeight: 700, display: "flex", alignItems: "center", gap: "5px" }}>
+                                    <span>❌</span>
+                                    <span>Logistics Declined {ord.logisticsBooking?.declineReason ? `(${ord.logisticsBooking.declineReason})` : ""}</span>
+                                  </span>
+                                ) : String(status).toUpperCase() === "LOGISTICS_REQUESTED" || ord.logisticsBooking?.bookingId || ord.deliveryStatus === "LOGISTICS_REQUESTED" ? (
+                                  <span style={{ color: "#2563eb", fontWeight: 700, display: "flex", alignItems: "center", gap: "5px" }}>
+                                    <span>🚚</span>
+                                    <span>Logistics Requested (Booking ID: {ord.logisticsBooking?.bookingId || ord.shipmentId || "SH-CONFIRMED"})</span>
+                                  </span>
+                                ) : ["ASSIGNED", "IN_TRANSIT", "OUT_FOR_DELIVERY", "DELIVERED", "COMPLETED"].includes(String(status).toUpperCase()) || ord.deliveryStatus === "ASSIGNED" ? (
+                                  <div style={{ display: "flex", alignItems: "center", gap: "10px", flexWrap: "wrap" }}>
+                                    <span style={{ color: "#166534", fontWeight: 700, display: "flex", alignItems: "center", gap: "5px" }}>
+                                      <span>🚚</span>
+                                      <span>
+                                        Logistics Assigned {ord.logisticsBooking?.driverName ? `(${ord.logisticsBooking.driverName} - ${ord.logisticsBooking.vehicleNumber || "Vehicle"})` : ""}
+                                      </span>
+                                    </span>
+                                    <div style={{ display: "flex", gap: "6px" }}>
+                                      <button
+                                        type="button"
+                                        id={`btn-chat-driver-${ordId}`}
+                                        className="btn btn-outline btn-sm"
+                                        style={{ fontSize: "11.5px", padding: "3px 8px", color: "#1d4ed8", borderColor: "#bfdbfe", background: "#eff6ff", fontWeight: 700 }}
+                                        onClick={() => {
+                                          setContactModalOrder(ordId);
+                                          setContactModalTab("chat");
+                                          setContactModalRole("logistics");
+                                        }}
+                                      >
+                                        💬 Chat Driver
+                                      </button>
+                                      <button
+                                        type="button"
+                                        id={`btn-call-driver-${ordId}`}
+                                        className="btn btn-outline btn-sm"
+                                        style={{ fontSize: "11.5px", padding: "3px 8px", color: "#1d4ed8", borderColor: "#bfdbfe", background: "#eff6ff", fontWeight: 700 }}
+                                        onClick={() => {
+                                          setContactModalOrder(ordId);
+                                          setContactModalTab("voice");
+                                          setContactModalRole("logistics");
+                                        }}
+                                      >
+                                        📞 Call Driver
+                                      </button>
+                                    </div>
+                                  </div>
+                                ) : (
+                                  <span style={{ color: "#475569" }}>
+                                    Order ready for delivery booking.
+                                  </span>
+                                )}
+                              </div>
+
+                              {(status === "LOGISTICS_DECLINED" || ord.deliveryStatus === "LOGISTICS_DECLINED" || (!["LOGISTICS_REQUESTED", "LOGISTICS_CONFIRMED", "ASSIGNED", "IN_TRANSIT", "OUT_FOR_DELIVERY", "DELIVERED", "COMPLETED"].includes(String(status).toUpperCase()) && !ord.logisticsBooking?.bookingId && ord.deliveryStatus !== "LOGISTICS_REQUESTED")) && (
+                                <button
+                                  type="button"
+                                  id={`btn-arrange-logistics-${ordId}`}
+                                  className="btn btn-primary btn-sm"
+                                  style={{
+                                    background: "linear-gradient(135deg, #2563eb, #1d4ed8)",
+                                    borderColor: "#2563eb",
+                                    fontWeight: 700,
+                                    fontSize: "12.5px",
+                                    padding: "6px 14px",
+                                    color: "#ffffff",
+                                    boxShadow: "0 2px 6px rgba(37, 99, 235, 0.2)",
+                                  }}
+                                  onClick={() => setLogisticsModalOrder(ord)}
+                                >
+                                  {status === "LOGISTICS_DECLINED" || ord.deliveryStatus === "LOGISTICS_DECLINED" ? "🔄 Re-arrange Logistics" : "🚚 Arrange Logistics"}
+                                </button>
+                              )}
+                            </div>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+              </section>
             )}
           </div>
         </div>
@@ -2517,6 +3737,15 @@ export default function BuyerDashboard() {
         </button>
       </div>
 
+      <BulkBuyerOrderModal
+        produce={orderModalProduce}
+        onClose={() => setOrderModalProduce(null)}
+        onOrderSuccess={() => {
+          fetchFarmerProduce();
+          fetchBuyerOrders();
+        }}
+      />
+
       <RazorpayPaymentModal
         isOpen={paymentModalOpen}
         onClose={() => setPaymentModalOpen(false)}
@@ -2524,6 +3753,28 @@ export default function BuyerDashboard() {
         onSuccess={handlePaymentSuccess}
         onFail={(err) => setContractError(err)}
       />
+
+      {contactModalOrder && (
+        <OrderContactModal
+          orderId={contactModalOrder}
+          initialTab={contactModalTab}
+          initialTargetRole={contactModalRole}
+          onClose={() => {
+            setContactModalOrder(null);
+            setContactModalRole(null);
+          }}
+        />
+      )}
+
+      {logisticsModalOrder && (
+        <BulkBuyerLogisticsModal
+          order={logisticsModalOrder}
+          onClose={() => setLogisticsModalOrder(null)}
+          onBookingSuccess={() => {
+            fetchBuyerOrders();
+          }}
+        />
+      )}
     </section>
   );
 }

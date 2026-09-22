@@ -75,6 +75,16 @@ export async function authenticate(req, res, next) {
         status: "active",
       };
     }
+    if (user && typeof user.toSafeJSON !== "function") {
+      user.toSafeJSON = function (activeRole) {
+        const u = typeof user.toObject === "function" ? user.toObject() : { ...user };
+        delete u.passwordHash;
+        delete u.__v;
+        u.id = String(u.id || u._id || "");
+        if (activeRole) u.role = activeRole;
+        return u;
+      };
+    }
     req.user = user;
     if (!req.user.role) {
       req.user.role = user.primaryRole || (Array.isArray(user.roles) ? user.roles[0] : undefined) || "farmer";

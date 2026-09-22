@@ -1,78 +1,47 @@
-import { Router } from "express";
+ï»¿import { Router } from "express";
 import mongoose from "mongoose";
 import FairPriceAudit from "../models/FairPriceAudit.js";
 import { authenticate } from "../middleware/auth.js";
-import { DATA_GOV_IN_API_KEY } from "../config/env.js";
+import { fetchRealAgmarknetRecords } from "./markets.js";
 
 const router = Router();
 router.use(authenticate);
 
-// Fallback rates feed matching markets.js to guarantee real mandi rates accessibility
-const REAL_MANDI_BENCHMARKS = [
-  { commodity: "wheat", name: "Wheat (?????)", modalPricePerQuintal: 2275 },
-  { commodity: "rice", name: "Paddy/Rice (???/????)", modalPricePerQuintal: 2183 },
-  { commodity: "paddy", name: "Paddy/Rice (???/????)", modalPricePerQuintal: 2183 },
-  { commodity: "tomato", name: "Tomato (?????)", modalPricePerQuintal: 1850 },
-  { commodity: "onion", name: "Onion (?????)", modalPricePerQuintal: 2400 },
-  { commodity: "potato", name: "Potato (???)", modalPricePerQuintal: 1650 },
-  { commodity: "cotton", name: "Cotton (????)", modalPricePerQuintal: 6800 },
-  { commodity: "soybean", name: "Soybean (???????)", modalPricePerQuintal: 4600 },
-  { commodity: "chana", name: "Gram/Chana (???)", modalPricePerQuintal: 5450 },
-  { commodity: "gram", name: "Gram/Chana (???)", modalPricePerQuintal: 5450 },
-  { commodity: "mango", name: "Mango (??)", modalPricePerQuintal: 4200 },
-];
-
 const FALLBACK_AUDITS = [];
 
-// Helper: Query APMC/mandi rate for a crop
+// Helper: Query real APMC/mandi rate for a crop from data.gov.in
 async function getBenchmarkRate(cropName, state = "", district = "") {
-  const cropLower = String(cropName).trim().toLowerCase();
+  try {
+    const { records } = await fetchRealAgmarknetRecords({
+      commodity: cropName,
+      state: state && state !== "All States" ? state : undefined,
+      district: district || undefined,
+    });
 
-  // Try calling OGD live API if key is set
-  if (DATA_GOV_IN_API_KEY) {
-    try {
-      const OGD_RESOURCE_ID = "9ef84268-d588-465a-a308-a864a43d0070";
-      const params = new URLSearchParams({
-        "api-key": DATA_GOV_IN_API_KEY,
-        format: "json",
-        limit: "100",
-        "filters[commodity]": cropName,
-      });
-      if (state) params.set("filters[state]", state);
-      if (district) params.set("filters[district]", district);
+    if (Array.isArray(records) && records.length > 0) {
+      const q = String(cropName).toLowerCase();
+      const matchedRecords = records.filter(
+        (r) =>
+          r.modal_price &&
+          Number(r.modal_price) > 0 &&
+          (String(r.commodity || "").toLowerCase().includes(q) ||
+            q.includes(String(r.commodity || "").toLowerCase()))
+      );
 
-      const res = await fetch(`https://api.data.gov.in/resource/${OGD_RESOURCE_ID}?${params.toString()}`);
-      if (res.ok) {
-        const data = await res.json();
-        if (Array.isArray(data?.records) && data.records.length > 0) {
-          const validRecords = data.records.filter((r) => r.modal_price && Number(r.modal_price) > 0);
-          if (validRecords.length > 0) {
-            const sumModal = validRecords.reduce((s, r) => s + Number(r.modal_price), 0);
-            const avgModalPerQuintal = sumModal / validRecords.length;
-            return {
-              ratePerKg: Math.round((avgModalPerQuintal / 100) * 100) / 100,
-              modalPricePerQuintal: avgModalPerQuintal,
-              source: "data.gov.in Agmarknet",
-            };
-          }
-        }
+      const listToUse = matchedRecords.length > 0 ? matchedRecords : records.filter((r) => r.modal_price && Number(r.modal_price) > 0);
+
+      if (listToUse.length > 0) {
+        const sumModal = listToUse.reduce((s, r) => s + Number(r.modal_price), 0);
+        const avgModalPerQuintal = Math.round((sumModal / listToUse.length) * 100) / 100;
+        return {
+          ratePerKg: Math.round((avgModalPerQuintal / 100) * 100) / 100,
+          modalPricePerQuintal: avgModalPerQuintal,
+          source: "data.gov.in Agmarknet",
+        };
       }
-    } catch (e) {
-      console.warn("OGD API lookup notice:", e.message);
     }
-  }
-
-  // Lookup in REAL_MANDI_BENCHMARKS
-  const matched = REAL_MANDI_BENCHMARKS.find((r) =>
-    cropLower.includes(r.commodity) || r.name.toLowerCase().includes(cropLower)
-  );
-
-  if (matched) {
-    return {
-      ratePerKg: Math.round((matched.modalPricePerQuintal / 100) * 100) / 100,
-      modalPricePerQuintal: matched.modalPricePerQuintal,
-      source: "Agmarknet APMC Feed",
-    };
+  } catch (e) {
+    console.warn("[FairPriceAuditor] Live market rate lookup notice:", e.message);
   }
 
   return null;
@@ -109,7 +78,7 @@ router.post("/", async (req, res) => {
   if (!benchmark) {
     return res.status(404).json({
       error: "no_rate_found",
-      message: `No APMC benchmark rate found for '${cropName}'. Available crops: Tomato, Onion, Potato, Wheat, Rice, Cotton, Soybean, Chana, Mango.`,
+      message: `No real APMC benchmark rate found for '${cropName}'.`,
     });
   }
 
@@ -130,11 +99,11 @@ router.post("/", async (req, res) => {
 
   let explanation = "";
   if (overchargePercent > 0) {
-    explanation = `You paid ?${paidPriceNum.toFixed(2)}/kg. Today’s benchmark is ?${benchmarkRatePerKg.toFixed(2)}/kg. You paid ${Math.abs(overchargePercent).toFixed(2)}% above the benchmark.`;
+    explanation = `You paid Rs.${paidPriceNum.toFixed(2)}/kg. Today's benchmark is Rs.${benchmarkRatePerKg.toFixed(2)}/kg. You paid ${Math.abs(overchargePercent).toFixed(2)}% above the benchmark.`;
   } else if (overchargePercent < 0) {
-    explanation = `You paid ?${paidPriceNum.toFixed(2)}/kg. Today’s benchmark is ?${benchmarkRatePerKg.toFixed(2)}/kg. You paid ${Math.abs(overchargePercent).toFixed(2)}% below the benchmark.`;
+    explanation = `You paid Rs.${paidPriceNum.toFixed(2)}/kg. Today's benchmark is Rs.${benchmarkRatePerKg.toFixed(2)}/kg. You paid ${Math.abs(overchargePercent).toFixed(2)}% below the benchmark.`;
   } else {
-    explanation = `You paid ?${paidPriceNum.toFixed(2)}/kg, which matches today’s APMC benchmark rate exactly.`;
+    explanation = `You paid Rs.${paidPriceNum.toFixed(2)}/kg, which matches today's APMC benchmark rate exactly.`;
   }
 
   const auditPayload = {

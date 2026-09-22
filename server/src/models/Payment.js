@@ -5,6 +5,9 @@ export const PAYMENT_TYPES = [
   "FORWARD_CONTRACT_ADVANCE",
   "BULK_PURCHASE",
   "LOGISTICS_FEE",
+  "ADVANCE_PAYMENT",
+  "REMAINING_PAYMENT",
+  "SETTLEMENT",
   "REFUND",
 ];
 
@@ -12,6 +15,9 @@ export const PAYMENT_STATUSES = [
   "CREATED",
   "PENDING",
   "PAID",
+  "ADVANCE_PAID",
+  "PAYMENT_SETTLEMENT_PENDING",
+  "SETTLED",
   "FAILED",
   "CANCELLED",
   "REFUND_PENDING",
@@ -67,12 +73,28 @@ const paymentSchema = new mongoose.Schema(
       required: [true, "Amount is required"],
       min: [0, "Amount cannot be negative"],
     },
+    advanceAmount: {
+      type: Number,
+      default: 0,
+      min: 0,
+    },
+    remainingAmount: {
+      type: Number,
+      default: 0,
+      min: 0,
+    },
     currency: {
       type: String,
       default: "INR",
       uppercase: true,
     },
     status: {
+      type: String,
+      enum: PAYMENT_STATUSES,
+      default: "CREATED",
+      index: true,
+    },
+    paymentStatus: {
       type: String,
       enum: PAYMENT_STATUSES,
       default: "CREATED",
@@ -91,11 +113,23 @@ const paymentSchema = new mongoose.Schema(
       type: String,
       default: "",
     },
+    transactionReference: {
+      type: String,
+      default: "",
+    },
     notes: {
       type: mongoose.Schema.Types.Mixed,
       default: {},
     },
     paidAt: {
+      type: Date,
+      default: null,
+    },
+    settledAt: {
+      type: Date,
+      default: null,
+    },
+    verifiedAt: {
       type: Date,
       default: null,
     },
@@ -105,11 +139,22 @@ const paymentSchema = new mongoose.Schema(
   }
 );
 
+paymentSchema.pre("save", function (next) {
+  if (this.status && !this.paymentStatus) {
+    this.paymentStatus = this.status;
+  } else if (this.paymentStatus && !this.status) {
+    this.status = this.paymentStatus;
+  }
+  next();
+});
+
 paymentSchema.methods.toJSON = function () {
   const obj = this.toObject();
   obj.id = obj._id?.toString() || obj.paymentId;
+  obj.paymentStatus = obj.paymentStatus || obj.status || "CREATED";
+  obj.status = obj.status || obj.paymentStatus || "CREATED";
+  obj.verifiedAt = obj.verifiedAt || obj.paidAt || null;
   return obj;
 };
 
-const Payment = mongoose.model("Payment", paymentSchema);
-export default Payment;
+export default mongoose.models.Payment || mongoose.model("Payment", paymentSchema);

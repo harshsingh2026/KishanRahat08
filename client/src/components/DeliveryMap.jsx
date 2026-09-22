@@ -30,6 +30,7 @@ L.Icon.Default.mergeOptions({
 
 import {
   isValidCoordinate,
+  toLeafletCoordinates,
   DEFAULT_TILE_URL,
   DEFAULT_ATTRIBUTION,
   DEFAULT_OSRM_URL,
@@ -305,17 +306,17 @@ export default function DeliveryMap({
   const markersRef = useRef([]);
   const polylineRef = useRef(null);
 
-  // Validate coordinates
+  // Validate and normalize coordinates to Leaflet [lat, lng]
   const validPickup = useMemo(
-    () => (isValidCoordinate(pickupCoordinates) ? pickupCoordinates : null),
+    () => toLeafletCoordinates(pickupCoordinates),
     [pickupCoordinates]
   );
   const validDropoff = useMemo(
-    () => (isValidCoordinate(dropoffCoordinates) ? dropoffCoordinates : null),
+    () => toLeafletCoordinates(dropoffCoordinates),
     [dropoffCoordinates]
   );
   const validVehicle = useMemo(
-    () => (isValidCoordinate(vehicleCoordinates) ? vehicleCoordinates : null),
+    () => toLeafletCoordinates(vehicleCoordinates),
     [vehicleCoordinates]
   );
 
@@ -411,6 +412,13 @@ export default function DeliveryMap({
     }
 
     const map = mapInstanceRef.current;
+
+    // Invalidate map size so newly rendered / transitioned containers load tiles properly
+    setTimeout(() => {
+      try {
+        map.invalidateSize();
+      } catch (_) {}
+    }, 150);
 
     // Clear existing markers
     markersRef.current.forEach((m) => m.remove());
@@ -531,7 +539,7 @@ export default function DeliveryMap({
       >
         <div style={{ fontSize: "40px", marginBottom: "10px" }}>🗺️</div>
         <h4 style={{ margin: "0 0 6px", color: "#334155", fontSize: "16px" }}>
-          Map Coordinates Unavailable
+          Location unavailable for this shipment
         </h4>
         <p style={{ margin: 0, fontSize: "13px", maxWidth: "420px", lineHeight: "1.5" }}>
           GPS coordinates have not been recorded for this delivery yet.

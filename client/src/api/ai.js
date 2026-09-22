@@ -77,3 +77,71 @@ export function askMandiPrice(crop, language = "en") {
 export function dispatchAgent(text, payload = {}) {
   return request("/agent/dispatch", { text, payload });
 }
+
+/**
+ * Call Gemini AI Vision Quality Inspection for produce.
+ * @param {string} cropName - Farmer's selected crop (e.g., "Tomato", "Onion")
+ * @param {File|Blob} imageFile - The uploaded crop image
+ * @returns {Promise<{ ok: boolean, status: number, data: object }>}
+ */
+export async function gradeCropQuality(cropName, imageFile, { timeoutMs = 100000 } = {}) {
+  // Support either order: (cropName, file) or (file, cropName)
+  let actualCropName = cropName;
+  let actualFile = imageFile;
+
+  if (cropName instanceof Blob || (typeof File !== "undefined" && cropName instanceof File)) {
+    actualFile = cropName;
+    actualCropName = typeof imageFile === "string" ? imageFile : "Produce";
+  }
+
+  const token = getToken();
+  const headers = {};
+  if (token) {
+    headers.Authorization = `Bearer ${token}`;
+  }
+
+  const formData = new FormData();
+  formData.append("cropName", actualCropName || "Produce");
+  if (actualFile) {
+    formData.append("image", actualFile);
+  }
+
+  const controller = typeof AbortController !== "undefined" ? new AbortController() : null;
+  const timer = controller ? setTimeout(() => controller.abort(), timeoutMs) : null;
+
+  let res;
+  try {
+    res = await fetch("/api/ai/grade-quality", {
+      method: "POST",
+      headers,
+      body: formData,
+      signal: controller ? controller.signal : undefined,
+    });
+  } catch (err) {
+    const isTimeout = err && err.name === "AbortError";
+    return {
+      ok: false,
+      status: isTimeout ? 408 : 0,
+      timedOut: isTimeout,
+      data: {
+        error: isTimeout ? "timeout" : "network",
+        message: isTimeout
+          ? "AI vision request timed out. Please try again."
+          : "Could not reach the server. Please check your internet connection.",
+      },
+    };
+  } finally {
+    if (timer) clearTimeout(timer);
+  }
+
+  let data = {};
+  try {
+    data = await res.json();
+  } catch {
+    data = {};
+  }
+  return { ok: res.ok, status: res.status, timedOut: false, data };
+}
+
+export const gradeQuality = gradeCropQuality;
+

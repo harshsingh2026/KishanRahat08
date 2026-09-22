@@ -17,6 +17,7 @@
     "express": "^4.19.2",
     "jsonwebtoken": "^9.0.3",
     "mongoose": "^8.6.0",
-    "multer": "^2.3.0"
+    "multer": "^2.3.0",
+    "sharp": "^0.35.4"
   }
 }

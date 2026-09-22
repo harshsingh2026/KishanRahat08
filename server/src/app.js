@@ -27,16 +27,37 @@ import backhaulRouter from "./routes/backhaul.js";
 import milkRunRouter from "./routes/milkRun.js";
 import transitClockRouter from "./routes/transitClock.js";
 import navigationRouter from "./routes/navigation.js";
+import inspectionsRouter from "./routes/inspections.js";
+import complaintsRouter from "./routes/complaints.js";
+import feedbackRouter from "./routes/feedback.js";
+import paymentAccountsRouter from "./routes/paymentAccounts.js";
+import path from "path";
+import { fileURLToPath } from "url";
+import fs from "fs";
 import agentRouter from "./routes/agent.js";
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const uploadsDir = path.resolve(__dirname, "../uploads");
+if (!fs.existsSync(path.join(uploadsDir, "videos"))) {
+  fs.mkdirSync(path.join(uploadsDir, "videos"), { recursive: true });
+}
 
 const app = express();
 
 app.use(cors());
-app.use(express.json({ type: (req) => {
-  const ct = req.headers["content-type"] || "";
-  // Skip multipart requests so multer can parse them
-  return !ct.startsWith("multipart/form-data");
-} }));
+app.use(express.json({
+  limit: "50mb",
+  type: (req) => {
+    const ct = req.headers["content-type"] || "";
+    // Skip multipart requests so multer can parse them
+    return !ct.startsWith("multipart/form-data");
+  },
+}));
+app.use(express.urlencoded({ extended: true, limit: "50mb" }));
+
+// Serve static uploaded videos and media
+app.use("/uploads", express.static(uploadsDir));
+app.use("/api/uploads", express.static(uploadsDir));
 
 // Mounted API routes
 app.use("/api", healthRouter);
@@ -67,11 +88,27 @@ app.use("/api/backhaul", backhaulRouter);
 app.use("/api/milk-run", milkRunRouter);
 app.use("/api/transit-clock", transitClockRouter);
 app.use("/api/navigation", navigationRouter);
+app.use("/api/inspections", inspectionsRouter);
+app.use("/api/complaints", complaintsRouter);
+app.use("/api/feedback", feedbackRouter);
+app.use("/api/payment-accounts", paymentAccountsRouter);
 
-// Simple error handler
+// Centralized error handler
 app.use((err, req, res, next) => {
-  console.error(err.message);
-  res.status(500).json({ status: "error", message: "Internal server error" });
+  console.error("API Error:", err.message || err);
+  if (err.type === "entity.too.large" || err.status === 413) {
+    return res.status(413).json({
+      error: "payload_too_large",
+      message: "Uploaded image or payload size is too large (limit: 50MB).",
+    });
+  }
+  if (err.name === "ValidationError" || err.name === "CastError") {
+    return res.status(400).json({ error: "validation", message: err.message });
+  }
+  res.status(err.status || 500).json({
+    error: err.code || "server_error",
+    message: err.message || "Internal server error",
+  });
 });
 
 export default app;

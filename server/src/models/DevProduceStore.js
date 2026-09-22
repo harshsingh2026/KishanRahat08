@@ -48,6 +48,11 @@ export function createDevProduce(data) {
         slotStatus: "booked",
       };
 
+  const qualityGrade = String(data.farmerDeclaredGrade || data.qualityGrade || "B").trim();
+  const farmerDeclaredGrade = String(data.farmerDeclaredGrade || data.qualityGrade || "B").trim();
+  const aiQualityGrade = String(data.aiQualityGrade || (data.aiAssessment?.grade) || "Not Inspected").trim();
+  const aiAssessment = data.aiAssessment || null;
+
   const produce = {
     _id: objectId,
     id: idStr,
@@ -57,11 +62,30 @@ export function createDevProduce(data) {
     quantity: Number(data.quantity) || 0,
     unit: String(data.unit || "quintal").trim(),
     expectedPrice: Number(data.expectedPrice || data.price) || 0,
-    qualityGrade: String(data.qualityGrade || "B").trim(),
+    qualityGrade,
+    farmerDeclaredGrade,
+    aiQualityGrade,
+    aiAssessment,
     harvestDate: data.harvestDate ? new Date(data.harvestDate) : null,
+    availability: data.availability || "Ready to Sell",
+    additionalNotes: String(data.additionalNotes || data.notes || "").trim(),
     location: String(data.location || "").trim(),
+    locationName: String(data.locationName || data.location || "").trim(),
+    latitude: data.latitude !== undefined && data.latitude !== null ? Number(data.latitude) : null,
+    longitude: data.longitude !== undefined && data.longitude !== null ? Number(data.longitude) : null,
+    locationCoordinates: data.locationCoordinates || {
+      latitude: data.latitude !== undefined && data.latitude !== null ? Number(data.latitude) : null,
+      longitude: data.longitude !== undefined && data.longitude !== null ? Number(data.longitude) : null,
+      accuracy: data.locationAccuracy || null,
+      source: data.locationSource || "manual",
+    },
+    coordinates: Array.isArray(data.coordinates) ? data.coordinates : (data.latitude && data.longitude ? [Number(data.longitude), Number(data.latitude)] : undefined),
+    locationSource: data.locationSource || "manual",
     images,
+    videoUrl: String(data.videoUrl || data.cropVideoUrl || "").trim(),
+    cropVideoUrl: String(data.cropVideoUrl || data.videoUrl || "").trim(),
     slotBooking,
+    availableSlots: Array.isArray(data.availableSlots) ? data.availableSlots : [],
     status: data.status || "available",
     isDemo: Boolean(data.isDemo),
     createdAt: data.createdAt ? new Date(data.createdAt) : new Date(),
@@ -82,7 +106,7 @@ export function createDevProduce(data) {
   const listingIdStr = listingObjectId.toString();
   const coords = Array.isArray(data.coordinates) && data.coordinates.length === 2
     ? data.coordinates
-    : [85.3096, 23.3441];
+    : (data.latitude && data.longitude ? [Number(data.longitude), Number(data.latitude)] : [85.3096, 23.3441]);
 
   const listing = {
     _id: listingObjectId,
@@ -96,9 +120,17 @@ export function createDevProduce(data) {
     unit: produce.unit,
     price: produce.expectedPrice,
     qualityGrade: produce.qualityGrade,
+    farmerDeclaredGrade: produce.farmerDeclaredGrade,
+    aiQualityGrade: produce.aiQualityGrade,
+    aiAssessment: produce.aiAssessment,
     location: { type: "Point", coordinates: coords },
     locationLabel: produce.location || "Ranchi, Jharkhand",
+    latitude: produce.latitude,
+    longitude: produce.longitude,
+    locationSource: produce.locationSource,
     images,
+    videoUrl: produce.videoUrl,
+    cropVideoUrl: produce.cropVideoUrl,
     status: produce.status,
     isDemo: produce.isDemo,
     createdAt: produce.createdAt,
@@ -148,15 +180,39 @@ export function updateDevProduce(id, farmerId, updates = {}) {
   if (updates.status !== undefined) item.status = updates.status;
   if (updates.variety !== undefined) item.variety = String(updates.variety).trim();
   if (updates.location !== undefined) item.location = String(updates.location).trim();
+  if (updates.availability !== undefined) item.availability = updates.availability;
+  if (updates.additionalNotes !== undefined) item.additionalNotes = String(updates.additionalNotes).trim();
+  if (updates.farmerDeclaredGrade !== undefined) {
+    item.farmerDeclaredGrade = String(updates.farmerDeclaredGrade).trim();
+    item.qualityGrade = item.farmerDeclaredGrade;
+  }
+  if (updates.qualityGrade !== undefined && updates.farmerDeclaredGrade === undefined) {
+    item.farmerDeclaredGrade = String(updates.qualityGrade).trim();
+    item.qualityGrade = item.farmerDeclaredGrade;
+  }
+  if (updates.aiQualityGrade !== undefined) item.aiQualityGrade = updates.aiQualityGrade;
+  if (updates.aiAssessment !== undefined) item.aiAssessment = updates.aiAssessment;
+  if (updates.availableSlots !== undefined) item.availableSlots = updates.availableSlots;
   item.updatedAt = new Date();
 
   const listing = DEV_LISTINGS.get(`produce_${id}`);
   if (listing) {
+    if (updates.availableSlots !== undefined) listing.availableSlots = updates.availableSlots;
     if (updates.expectedPrice !== undefined) listing.price = Number(updates.expectedPrice);
     if (updates.quantity !== undefined) listing.quantity = Number(updates.quantity);
     if (updates.status !== undefined) listing.status = updates.status;
     if (updates.variety !== undefined) listing.variety = String(updates.variety).trim();
     if (updates.location !== undefined) listing.locationLabel = String(updates.location).trim();
+    if (updates.farmerDeclaredGrade !== undefined) {
+      listing.farmerDeclaredGrade = String(updates.farmerDeclaredGrade).trim();
+      listing.qualityGrade = listing.farmerDeclaredGrade;
+    }
+    if (updates.qualityGrade !== undefined && updates.farmerDeclaredGrade === undefined) {
+      listing.farmerDeclaredGrade = String(updates.qualityGrade).trim();
+      listing.qualityGrade = listing.farmerDeclaredGrade;
+    }
+    if (updates.aiQualityGrade !== undefined) listing.aiQualityGrade = updates.aiQualityGrade;
+    if (updates.aiAssessment !== undefined) listing.aiAssessment = updates.aiAssessment;
     listing.updatedAt = new Date();
   }
 

@@ -1,15 +1,8 @@
 /**
- * Phase 4 — Voice synthesis (Text-to-Speech) for the KisanRahat voice agent.
+ * Voice synthesis (Text-to-Speech) for KisanRahat.
  *
- * Wraps the browser Web Speech Synthesis API (window.speechSynthesis) to speak
- * assistant responses aloud in the farmer's selected language.
- *
- * Modular and defensive:
- *  - Returns a status instead of throwing if speechSynthesis is unsupported.
- *  - Prefers a matching browser voice for the requested language code, but
- *    falls back to the default voice if none match — never crashes.
- *  - Cancels any in-progress utterance before starting a new one so multiple
- *    responses never overlap.
+ * Wraps browser Web Speech Synthesis API (window.speechSynthesis) to speak
+ * assistant responses and notifications aloud in the user's selected language.
  */
 
 /**
@@ -20,14 +13,28 @@ export function isSpeechSupported() {
 }
 
 /**
+ * Unlock and warm up speech synthesis after user interaction to satisfy browser autoplay policies.
+ */
+export function unlockSpeechSynthesis() {
+  if (!isSpeechSupported()) return;
+  try {
+    const synth = window.speechSynthesis;
+    if (synth.paused) {
+      synth.resume();
+    }
+    // Eagerly trigger voice loading
+    synth.getVoices();
+  } catch (_) {}
+}
+
+/**
  * Best-effort pick of a voice that matches the requested language code.
- * Prefers an exact match (e.g. "hi-IN"), then any voice whose lang starts with
- * the base language ("hi"). Falls back to the first (default) voice.
  *
  * @param {string} lang  e.g. "hi", "hi-IN", "en", "or-IN"
  * @returns {SpeechSynthesisVoice|null}
  */
 export function pickVoice(lang) {
+  if (!isSpeechSupported()) return null;
   const synth = window.speechSynthesis;
   const voices = synth.getVoices();
   if (!voices || voices.length === 0) {
@@ -40,7 +47,7 @@ export function pickVoice(lang) {
   let prefix = null;
   for (const v of voices) {
     const vLang = normalize(v.lang);
-    if (lang && vLang === normalize(lang)) {
+    if (lang && (vLang === normalize(lang) || vLang.replace("_", "-") === normalize(lang))) {
       exact = v;
       break;
     }
@@ -55,8 +62,8 @@ export function pickVoice(lang) {
  * Speak `text` aloud in the given language.
  *
  * @param {string} text   The text to speak.
- * @param {string} lang   Optional BCP-47-ish language code ("hi", "en", "or-IN").
- * @returns {{supported: boolean, spoken: boolean}} status of the attempt.
+ * @param {string} lang   Optional language code ("hi", "en", "or-IN").
+ * @returns {{supported: boolean, spoken: boolean}}
  */
 export function speak(text, lang = "en") {
   if (!isSpeechSupported() || !text) {
@@ -64,12 +71,9 @@ export function speak(text, lang = "en") {
   }
   const synth = window.speechSynthesis;
 
-  // Avoid overlapping utterances from a previous response.
   try {
-    synth.cancel();
-  } catch {
-    /* ignore */
-  }
+    if (synth.paused) synth.resume();
+  } catch (_) {}
 
   const utterance = new SpeechSynthesisUtterance(text);
   const voice = pickVoice(lang);
@@ -82,8 +86,12 @@ export function speak(text, lang = "en") {
   utterance.rate = 1;
   utterance.pitch = 1;
 
-  synth.speak(utterance);
-  return { supported: true, spoken: true };
+  try {
+    synth.speak(utterance);
+    return { supported: true, spoken: true };
+  } catch (err) {
+    return { supported: false, spoken: false };
+  }
 }
 
 /**
@@ -95,42 +103,33 @@ export function stopSpeaking() {
   }
   try {
     window.speechSynthesis.cancel();
-  } catch {
-    /* ignore */
-  }
+  } catch (_) {}
 }
 
 /**
- * Speak `text` and invoke a callback once the utterance finishes.
- *
- * This is the sequence-aware variant used by the conversational registration
- * flow so the microphone only starts AFTER the assistant finishes speaking.
+ * Speak `text` and invoke callbacks as utterance lifecycle events fire.
  *
  * @param {string} text      The text to speak.
  * @param {string} lang      Optional language code ("hi", "en", "or-IN").
- * @param {object} [callbacks] { onend, onstart, onerror } called at those points.
- * @returns {{supported: boolean}} whether synthesis is available.
+ * @param {object} [callbacks] { onend, onstart, onerror }
+ * @returns {{supported: boolean}}
  */
 export function say(text, lang = "en", callbacks = {}) {
   if (!isSpeechSupported() || !text) {
-    // Nothing to speak; treat as finished so the caller can continue.
     if (callbacks.onend) {
       try {
         callbacks.onend();
-      } catch {
-        /* ignore */
-      }
+      } catch (_) {}
     }
     return { supported: false };
   }
   const synth = window.speechSynthesis;
 
-  // Avoid overlapping utterances from a previous response.
   try {
-    synth.cancel();
-  } catch {
-    /* ignore */
-  }
+    if (synth.paused) {
+      synth.resume();
+    }
+  } catch (_) {}
 
   const utterance = new SpeechSynthesisUtterance(text);
   const base = String(lang || "").toLowerCase().split("-")[0];
@@ -144,48 +143,48 @@ export function say(text, lang = "en", callbacks = {}) {
   utterance.rate = 1;
   utterance.pitch = 1;
 
+  let hasEnded = false;
+  const finish = (isError = false, errEvent = null) => {
+    if (hasEnded) return;
+    hasEnded = true;
+    if (isError && callbacks.onerror) {
+      try {
+        callbacks.onerror(errEvent);
+      } catch (_) {}
+    }
+    if (callbacks.onend) {
+      try {
+        callbacks.onend();
+      } catch (_) {}
+    }
+  };
+
   if (callbacks.onstart) {
     utterance.onstart = () => {
       try {
         callbacks.onstart();
-      } catch {
-        /* ignore */
-      }
-    };
-  }
-  if (callbacks.onend) {
-    utterance.onend = () => {
-      try {
-        callbacks.onend();
-      } catch {
-        /* ignore */
-      }
-    };
-  }
-  if (callbacks.onerror) {
-    utterance.onerror = (event) => {
-      try {
-        const isInterrupt =
-          event && (event.error === "interrupted" || event.error === "cancelled");
-        // When speech is interrupted/cancelled by our own synth.cancel(), the
-        // utterance will also deliver onend — call onerror only, never both,
-        // so the caller's sequencing callback fires exactly once.
-        if (isInterrupt) {
-          if (callbacks.onend) {
-            callbacks.onend();
-          }
-          return;
-        }
-        callbacks.onerror(event);
-        if (callbacks.onend) {
-          callbacks.onend();
-        }
-      } catch {
-        /* ignore */
-      }
+      } catch (_) {}
     };
   }
 
-  synth.speak(utterance);
-  return { supported: true };
+  utterance.onend = () => {
+    finish(false);
+  };
+
+  utterance.onerror = (event) => {
+    const isInterrupt = event && (event.error === "interrupted" || event.error === "canceled");
+    finish(!isInterrupt, event);
+  };
+
+  try {
+    synth.speak(utterance);
+    // Extra safety: in case browser doesn't trigger onstart immediately
+    if (synth.paused) {
+      synth.resume();
+    }
+    return { supported: true };
+  } catch (err) {
+    finish(true, err);
+    return { supported: false };
+  }
 }

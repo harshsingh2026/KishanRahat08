@@ -49,33 +49,33 @@ export const INTENTS = {
 
 // Canonical English crop name -> aliases in each language.
 const CROPS = {
-  apple: { hi: ["सेब"], or: ["ସେଓ", "ଆପଲ"], mr: ["सफरचंद"], en: ["apple", "apples"] },
-  wheat: { hi: ["गेहूँ", "गेहूं"], or: ["ଗହମ", "ଗହୁଁ"], mr: ["गहू", "गव्हाचा"], en: ["wheat"] },
-  rice: { hi: ["चावल", "धान"], or: ["ଚାଉଳ", "ଧାନ"], mr: ["तांदूळ", "भात"], en: ["rice", "paddy"] },
-  tomato: { hi: ["टमाटर"], or: ["ଟମାଟର", "ଟମାଟୋ", "ଟମାଟୋର", "ଟମାଟରର"], mr: ["टोमॅटो", "टोमॅटोचा"], en: ["tomato", "tomatoes"] },
-  onion: { hi: ["प्याज", "कांदा"], or: ["ପିଆଜ"], mr: ["कांदा"], en: ["onion", "onions"] },
-  potato: { hi: ["आलू"], or: ["ଆଳୁ"], mr: ["बटाटा"], en: ["potato", "potatoes"] },
-  milk: { hi: ["दूध"], or: ["ଦୁଧ"], mr: ["दूध"], en: ["milk"] },
-  sugarcane: { hi: ["गन्ना"], or: ["ଆଖୁ"], mr: ["ऊस"], en: ["sugarcane", "cane"] },
-  cotton: { hi: ["कपास", "रूई"], or: ["କପା"], mr: ["कापूस"], en: ["cotton"] },
-  soybean: { hi: ["सोयाबीन"], or: ["ସୋୟାବିନ୍"], mr: ["सोयाबीन"], en: ["soybean", "soya"] },
-  gram: { hi: ["चना"], or: ["ଚଣା"], mr: ["हरभरा", "चना"], en: ["gram", "chana", "chickpea"] },
-  maize: { hi: ["मक्का", "भुट्टा"], or: ["ମକା"], mr: ["मका"], en: ["maize", "corn"] },
-  mango: { hi: ["आम"], or: ["ଆମ୍ବ"], mr: ["आंबा"], en: ["mango", "mangoes"] },
-  banana: { hi: ["केला"], or: ["କଦଳୀ"], mr: ["केळी"], en: ["banana", "bananas"] },
-  garlic: { hi: ["लहसुन"], or: ["ରସୁଣ"], mr: ["लसूण"], en: ["garlic"] },
-  ginger: { hi: ["अदरक"], or: ["ଅଦା"], mr: ["आले"], en: ["ginger"] },
-  turmeric: { hi: ["हल्दी"], or: ["ହଳଦୀ"], mr: ["हळद"], en: ["turmeric"] },
-  chilli: { hi: ["मिर्च", "मिरची"], or: ["ଲଙ୍କା"], mr: ["मिरची"], en: ["chilli", "chili", "peppers"] },
-  mustard: { hi: ["सरसों"], or: ["ସୋରିଷ"], mr: ["मोहरी"], en: ["mustard"] },
-  groundnut: { hi: ["मूंगफली"], or: ["ଚିନାବାଦାମ"], mr: ["भुईमूग"], en: ["groundnut", "peanut"] },
-  jowar: { hi: ["ज्वार"], or: ["ଜୁଆର"], mr: ["ज्वारी"], en: ["jowar", "sorghum"] },
-  bajra: { hi: ["बाजरा"], or: ["ବାଜରା"], mr: ["बाजरी"], en: ["bajra", "millet"] },
+  apple: { hi: ["सेब", "seb", "apple", "apples"], or: ["ସେଓ", "ଆପଲ"], mr: ["सफरचंद"], en: ["apple", "apples"] },
+  wheat: { hi: ["गेहूँ", "गेहूं", "gehun", "gehu", "wheat"], or: ["ଗହମ", "ଗହୁଁ"], mr: ["गहू", "गव्हाचा"], en: ["wheat"] },
+  rice: { hi: ["चावल", "धान", "chawal", "dhan", "rice", "paddy"], or: ["ଚାଉଳ", "ଧାନ"], mr: ["तांदूळ", "भात"], en: ["rice", "paddy"] },
+  tomato: { hi: ["टमाटर", "tamatar", "tomato", "tomatoes"], or: ["ଟମାଟର", "ଟମାଟୋ", "ଟମାଟୋର", "ଟମାଟରର"], mr: ["टोमॅटो", "टोमॅटोचा"], en: ["tomato", "tomatoes"] },
+  onion: { hi: ["प्याज", "प्याज़", "कांदा", "pyaz", "pyaaz", "kanda", "onion", "onions"], or: ["ପିଆଜ"], mr: ["कांदा"], en: ["onion", "onions"] },
+  potato: { hi: ["आलू", "आलु", "बटाटा", "aalu", "aaloo", "potato", "potatoes"], or: ["ଆଳୁ"], mr: ["बटाटा"], en: ["potato", "potatoes"] },
+  milk: { hi: ["दूध", "dudh", "doodh", "milk"], or: ["ଦୁଧ"], mr: ["दूध"], en: ["milk"] },
+  sugarcane: { hi: ["गन्ना", "ganna", "sugarcane", "cane"], or: ["ଆଖୁ"], mr: ["ऊस"], en: ["sugarcane", "cane"] },
+  cotton: { hi: ["कपास", "रूई", "kapas", "cotton"], or: ["କପା"], mr: ["कापूस"], en: ["cotton"] },
+  soybean: { hi: ["सोयाबीन", "soya", "soyabean", "soybean"], or: ["ସୋୟାବିନ୍"], mr: ["सोयाबीन"], en: ["soybean", "soya"] },
+  gram: { hi: ["चना", "chana", "gram", "chickpea"], or: ["ଚଣା"], mr: ["हरभरा", "चना"], en: ["gram", "chana", "chickpea"] },
+  maize: { hi: ["मक्का", "भुट्टा", "makka", "bhutta", "corn", "maize"], or: ["ମକା"], mr: ["मका"], en: ["maize", "corn"] },
+  mango: { hi: ["आम", "aam", "mango", "mangoes"], or: ["ଆମ୍ବ"], mr: ["आंबा"], en: ["mango", "mangoes"] },
+  banana: { hi: ["केला", "kela", "banana", "bananas"], or: ["କଦଳୀ"], mr: ["केळी"], en: ["banana", "bananas"] },
+  garlic: { hi: ["लहसुन", "lahsun", "garlic"], or: ["ରସୁଣ"], mr: ["लसूण"], en: ["garlic"] },
+  ginger: { hi: ["अदरक", "adrak", "ginger"], or: ["ଅଦା"], mr: ["आले"], en: ["ginger"] },
+  turmeric: { hi: ["हल्दी", "haldi", "turmeric"], or: ["ହଳଦୀ"], mr: ["ହळद"], en: ["turmeric"] },
+  chilli: { hi: ["मिर्च", "मिरची", "mirch", "mirchi", "chilli", "chili", "peppers"], or: ["ଲଙ୍କା"], mr: ["मिरची"], en: ["chilli", "chili", "peppers"] },
+  mustard: { hi: ["सरसों", "sarson", "sarso", "mustard"], or: ["ସୋରିଷ"], mr: ["मोहरी"], en: ["mustard"] },
+  groundnut: { hi: ["मूंगफली", "mungfali", "moongfali", "groundnut", "peanut"], or: ["ଚିନାବାଦାମ"], mr: ["भुईमूग"], en: ["groundnut", "peanut"] },
+  jowar: { hi: ["ज्वार", "jowar", "sorghum"], or: ["ଜୁଆର"], mr: ["ज्वारी"], en: ["jowar", "sorghum"] },
+  bajra: { hi: ["बाजरा", "bajra", "millet"], or: ["ବାଜରା"], mr: ["बाजरी"], en: ["bajra", "millet"] },
 };
 
 // Unit aliases -> canonical unit.
 const UNITS = {
-  kg: { hi: ["किलो", "किग्रा"], or: ["କେଜି", "କିଲୋ"], mr: ["किलो", "किग्रा"], en: ["kg", "kilo", "kilogram", "kilograms"] },
+  kg: { hi: ["किलो", "किग्रा", "किलोग्राम", "kg"], or: ["କିଲୋ", "କେଜି"], mr: ["किलो", "किग्रॅ"], en: ["kg", "kgs", "kilogram", "kilograms", "kilo", "kilos"] },
   quintal: { hi: ["क्विंटल"], or: ["କ୍ୱିଣ୍ଟାଲ"], mr: ["क्विंटल"], en: ["quintal", "quintals", "qtl"] },
   tonne: { hi: ["टन"], or: ["ଟନ"], mr: ["टन"], en: ["tonne", "tonnes", "ton", "tons"] },
   litre: { hi: ["लीटर", "लिटर"], or: ["ଲିଟର"], mr: ["लिटर", "लीटर"], en: ["litre", "litres", "litter", "liter", "liters"] },
@@ -86,98 +86,150 @@ const UNITS = {
 // ─── Multilingual keyword triggers per intent ────────────────────────────────
 const TRIGGERS = {
   CHECK_MANDI_PRICE: {
-    en: ["price", "mandi price", "mandi prices", "rate", "cost", "market price", "market prices", "today's market price", "today's price", "what is the price", "market rate", "mandi rate", "mandi"],
-    hi: ["भाव", "मंडी भाव", "मंडी", "कीमत", "दाम", "रेट", "आज का भाव", "बाजार भाव", "मंडी दर", "भाव क्या है"],
+    en: ["price", "mandi price", "mandi prices", "rate", "cost", "market price", "market prices", "today's market price", "today's price", "what is the price", "market rate", "mandi rate", "mandi", "mandi bhav", "bhav batao", "mandi rate batao", "mandi ka bhav batao", "tamatar ka bhav batao", "aalu ka mandi bhav batao", "pyaz ka bhav batao"],
+    hi: [
+      "मंडी का भाव दिखाओ", "मंडी का भाव बताओ", "मंडी का भाव", "मंडी भाव दिखाओ", "मंडी भाव बताओ", "मंडी भाव", "मंडी का रेट", "मंडी रेट",
+      "आज का भाव", "आज का मंडी भाव", "बाजार भाव", "बाजार का भाव", "मंडी दर", "भाव क्या है", "भाव बताओ", "भाव दिखाओ", "रेट बताओ", "रेट दिखाओ",
+      "दाम बताओ", "दाम दिखाओ", "कीमत बताओ", "कीमत दिखाओ", "भाव कितना है", "रेट कितना है", "भाव", "दाम", "रेट", "कीमत", "मंडी",
+      "mandi bhav", "mandi rate", "bhav batao", "mandi rate batao", "mandi ka bhav batao", "mandi ka bhav", "bhav", "daam", "rate", "keemat", "aalu ka mandi bhav batao", "tamatar ka bhav batao", "pyaz ka bhav batao"
+    ],
     or: ["ଭାଉ", "ମେନ୍ଦି", "ମୂଲ୍ୟ", "ଦର", "ଦାମ", "ରେଟ", "ଆଜିର ଦର", "ମଣ୍ଡି ଦର", "ମଣ୍ଡି"],
     mr: ["भाव", "बाजार भाव", "मंडी भाव", "दर", "किंमत", "मार्केट भाव", "आजचा भाव", "मार्केट दर", "मंडी"],
   },
   CREATE_PRODUCE_LISTING: {
-    en: ["add produce", "list produce", "create listing", "add my crop", "list my crop", "list crop", "add crop", "sell my crop", "sell crop", "new produce", "create a listing", "add a listing", "add a crop", "list my wheat", "list my tomato", "list my onion", "list my potato", "list wheat", "list tomato", "list onion", "add wheat", "add tomato", "sell"],
-    hi: ["फसल जोड़ें", "मेरी फसल जोड़ो", "फसल जोड़ो", "फसल बेचनी है", "बेचना है", "उत्पाद जोड़ें", "नई लिस्टिंग", "लिस्टिंग बनाओ", "मेरी फसल बेचो", "फसल बेचो", "सूचीबद्ध", "जोड़ो", "जोड़ें"],
+    en: ["add produce", "list produce", "create listing", "add my crop", "list my crop", "list crop", "add crop", "sell my crop", "sell crop", "new produce", "create a listing", "add a listing", "add a crop", "list my wheat", "list my tomato", "list my onion", "list my potato", "list wheat", "list tomato", "list onion", "add wheat", "add tomato", "sell", "fasal jodo", "fasal jodna hai", "nayi fasal jodo", "meri fasal jodo", "fasal add karo", "fasal bechni hai", "fasal becho"],
+    hi: [
+      "फसल जोड़ो", "मेरी फसल जोड़ो", "फसल जोड़ना है", "नई फसल जोड़नी है", "नई फसल जोड़ना है", "नई फसल जोड़ो", "नई फसल जोड़ें",
+      "मैं अपनी फसल जोड़ना चाहता हूँ", "मैं अपनी फसल जोड़ना चाहता हूं", "अपनी फसल जोड़ना", "फसल जोड़ना चाहता", "फसल जोड़ना चाहती",
+      "मुझे फसल ऐड करनी है", "फसल ऐड करनी है", "फसल ऐड करना है", "फसल ऐड करो", "फसल ऐड करें", "फसल ऐड",
+      "फसल add करो", "फसल add करें", "फसल add करनी है", "फसल add करना है", "फसल add", "मेरी फसल ऐड करो", "मेरी फसल add करो",
+      "फसल जोड़ें", "फसल जोड़ना", "फसल जोड़नी", "उपज जोड़ो", "उपज जोड़ें", "उपज जोड़ना है",
+      "फसल बेचनी है", "फसल बेचना है", "बेचना है", "मेरी फसल बेचो", "फसल बेचो", "फसल बेचें",
+      "उत्पाद जोड़ें", "उत्पाद जोड़ो", "नई लिस्टिंग", "लिस्टिंग बनाओ", "लिस्टिंग बनाएं", "सूचीबद्ध",
+      "fasal jodo", "fasal jodna hai", "nayi fasal jodo", "nayi fasal jodna hai", "meri fasal jodo", "fasal add karo", "fasal add", "meri fasal add karo", "fasal bechni hai", "fasal becho"
+    ],
     or: ["ଫସଲ ଯୋଡ଼", "ଉତ୍ପାଦ ଯୋଡ଼", "ନୂଆ ଲିଷ୍ଟିଂ", "ଫସଲ ବିକ୍ରି", "ଲିଷ୍ଟିଂ ବନାଅ", "ଯୋଡ଼"],
     mr: ["पीक जोडा", "नवीन पीक", "उत्पादन जोडा", "पीक विकायचे", "नवीन लिस्टिंग", "लिस्टिंग करा", "पीक विक्री", "जोडा"],
   },
   DELETE_PRODUCE: {
-    en: ["delete produce", "delete listing", "remove crop", "remove produce", "delete my produce", "delete crop", "delete my crop", "delete", "remove"],
-    hi: ["हटाओ", "डिलीट", "फसल हटाओ", "लिस्टिंग हटाओ", "डिलीट करो", "हटाना"],
+    en: ["delete produce", "delete listing", "remove crop", "remove produce", "delete my produce", "delete crop", "delete my crop", "delete", "remove", "fasal hatao", "listing hatao", "fasal delete karo"],
+    hi: ["फसल हटाओ", "लिस्टिंग हटाओ", "फसल डिलीट करो", "लिस्टिंग डिलीट करो", "मेरी फसल हटाओ", "फसल हटाएं", "हटाओ", "डिलीट", "हटाना", "हटा दो", "fasal hatao", "listing hatao", "fasal delete karo"],
     or: ["ହଟାଅ", "ଡିଲିଟ"],
     mr: ["हटवा", "डीलीट करा", "पीक हटवा"],
   },
   VIEW_MY_PRODUCE: {
-    en: ["show my produce", "my produce", "show my crops", "my crops", "see my produce", "view produce", "show produce", "my listings", "what crops have i listed", "view my produce", "check my produce", "open my produce", "my crop listings"],
-    hi: ["उपज दिखाओ", "फसल दिखाओ", "मेरी उपज", "मेरी फसल", "उपज दिखा", "मेरी फसलें", "मेरी लिस्टिंग", "मेरी उपज दिखाओ", "उपज देखें", "मेरी फसल दिखाओ"],
+    en: ["show my produce", "my produce", "show my crops", "my crops", "see my produce", "view produce", "show produce", "my listings", "what crops have i listed", "view my produce", "check my produce", "open my produce", "my crop listings", "meri fasal dikhao", "meri fasal batao", "meri upaj dikhao"],
+    hi: [
+      "मेरी फसल दिखाओ", "मेरी फसलें दिखाओ", "मैंने कौन सी फसल जोड़ी है", "मेरी उपज दिखाओ", "मेरी फसल बताओ", "मेरी फसलें बताओ",
+      "मेरी उपज बताओ", "मेरी उपज दिखा", "मेरी फसल दिखा", "मेरी कौन सी फसल है", "मेरी फसलें क्या हैं",
+      "मैंने क्या फसल जोड़ी है", "मेरी जोड़ी गई फसलें", "मेरी जोड़ी हुई फसलें",
+      "मेरी लिस्टिंग", "मेरी लिस्टिंग दिखाओ", "मेरी लिस्टिंग बताओ",
+      "उपज दिखाओ", "उपज बताओ", "उपज देखें", "फसल दिखाओ", "फसलें दिखाओ", "फसल देखें", "फसलें देखें",
+      "meri fasal dikhao", "meri fasal batao", "meri upaj dikhao", "meri faslen dikhao", "meri fasal", "meri upaj"
+    ],
     or: ["ଉତ୍ପାଦ ଦେଖାଅ", "ମୋର ଉତ୍ପାଦ", "ମୋର ଫସଲ", "ଫସଲ ଦେଖାଅ", "ମୋର ତାଲିକା", "ମୋର ଉତ୍ପାଦ ଦେଖାଅ"],
     mr: ["माझे उत्पादन", "माझी पिके", "उत्पादन दाखवा", "पीक दाखवा", "माझी लिस्टिंग", "माझी पिके दाखवा", "माझे उत्पादन दाखवा"],
   },
   VIEW_ORDERS: {
-    en: ["show my orders", "do i have any orders", "what is my order status", "my orders", "orders", "show orders", "view orders", "what orders do i have", "order status", "pending orders", "show pending orders", "show my pending orders"],
-    hi: ["ऑर्डर दिखाओ", "मेरे ऑर्डर", "क्या ऑर्डर हैं", "ऑर्डर की स्थिति", "मेरे आदेश", "मेरे ऑर्डर दिखाओ", "लंबित ऑर्डर", "पेंडिंग ऑर्डर", "लंबित ऑर्डर दिखाओ", "पेंडिंग ऑर्डर दिखाओ"],
+    en: ["show my orders", "do i have any orders", "what is my order status", "my orders", "orders", "show orders", "view orders", "what orders do i have", "order status", "pending orders", "show pending orders", "show my pending orders", "mere order dikhao", "mere order batao", "mere kitne order hain"],
+    hi: [
+      "मेरे ऑर्डर दिखाओ", "मेरे ऑर्डर बताओ", "मेरे कितने ऑर्डर हैं", "मेरे ऑर्डर क्या हैं", "मेरे पास कितने ऑर्डर हैं",
+      "ऑर्डर दिखाओ", "ऑर्डर बताओ", "ऑर्डर की स्थिति", "मेरे आदेश", "मेरे आदेश दिखाओ",
+      "लंबित ऑर्डर", "लंबित ऑर्डर दिखाओ", "लंबित ऑर्डर बताओ", "पेंडिंग ऑर्डर", "पेंडिंग ऑर्डर दिखाओ", "पेंडिंग ऑर्डर बताओ", "बाकी ऑर्डर", "बाकी ऑर्डर दिखाओ",
+      "mere order dikhao", "mere order batao", "mere kitne order hain", "mere order", "order dikhao", "pending order dikhao"
+    ],
     or: ["ଅର୍ଡର ଦେଖାଅ", "ମୋର ଅର୍ଡର", "ଅର୍ଡର ସ୍ଥିତି", "ମୋର ଅର୍ଡର ଦେଖାଅ", "ବାକି ଅର୍ଡର"],
     mr: ["ऑर्डर दाखवा", "माझ्या ऑर्डर्स", "माझे ऑर्डर्स", "ऑर्डर काय आहेत", "प्रलंबित ऑर्डर्स"],
   },
   CHECK_DELIVERY_STATUS: {
-    en: ["where is my delivery", "track my order", "delivery status", "track delivery", "track", "shipping", "delivered", "logistics status", "track shipment", "when will my crop be picked up"],
-    hi: ["डिलीवरी कहाँ है", "ट्रैक", "पहुँची", "डिलीवरी", "कब उठाया जाएगा", "शिपिंग", "डिलीवरी की स्थिति", "ऑर्डर ट्रैक करो", "कहाँ है मेरी डिलीवरी"],
+    en: ["where is my delivery", "track my order", "delivery status", "track delivery", "track", "shipping", "delivered", "logistics status", "track shipment", "when will my crop be picked up", "meri delivery kahan hai", "delivery kahan pahunchi"],
+    hi: [
+      "मेरी डिलीवरी कहाँ है", "मेरी डिलीवरी कहा है", "मेरी डिलीवरी दिखाओ", "मेरी डिलीवरी बताओ",
+      "मेरी फसल की डिलीवरी कहाँ पहुँची", "मेरी फसल की डिलीवरी कहाँ है", "मेरी डिलीवरी कहाँ तक पहुँची", "मेरी डिलीवरी कहाँ पहुँची",
+      "डिलीवरी कहाँ है", "डिलीवरी कहा है", "डिलीवरी कहाँ पहुँची", "डिलीवरी कहाँ तक पहुँची", "डिलीवरी की स्थिति", "डिलीवरी की स्थिति दिखाओ",
+      "डिलीवरी ट्रैक करो", "ऑर्डर ट्रैक करो", "ट्रैक करो", "शिपिंग कहाँ पहुँची", "गाड़ी कहाँ पहुँची", "ड्राइवर कहाँ पहुँचा", "फसल कब पहुँचेगी",
+      "meri delivery kahan hai", "delivery kahan pahunchi", "meri fasal ki delivery kahan pahunchi", "delivery status", "meri delivery"
+    ],
     or: ["ଡେଲିଭରି କେଉଁଠି ଅଛି", "ଟ୍ରାକ", "ଡେଲିଭରି", "କେବେ ନିଆଯିବ", "ଡେଲିଭରି ସ୍ଥିତି"],
     mr: ["डिलिव्हरी कुठे आहे", "ट्रॅक करा", "डिलिव्हरी", "ट्रॅक", "पिकअप कधी", "डिलिव्हरी स्थिती"],
   },
   NEARBY_REQUIREMENTS: {
-    en: ["nearby requirements", "nearby rfqs", "buyer requirements", "open requirements", "nearby demands", "what do buyers need", "rfq", "requirements near me", "buyer demands", "show nearby buyer requirements", "buyer needs", "available buyers", "show buyers", "list buyers"],
-    hi: ["पास की जरूरतें", "पास के RFQ", "खरीदार जरूरतें", "खुली जरूरतें", "मांग", "क्या चाहिए खरीदारों को", "जरूरतें", "पास में क्या मांग है", "नजदीकी खरीददार", "नजदीकी जरूरतें", "पास के खरीदार", "खरीदार", "आसपास खरीदार"],
+    en: ["nearby requirements", "nearby rfqs", "buyer requirements", "open requirements", "nearby demands", "what do buyers need", "rfq", "requirements near me", "buyer demands", "show nearby buyer requirements", "buyer needs", "available buyers", "show buyers", "list buyers", "paas me kise fasal chahiye", "aas paas ki maang dikhao"],
+    hi: [
+      "पास में किसे फसल चाहिए", "किसे फसल चाहिए", "मेरे पास कौन फसल खरीदना चाहता है", "कौन फसल खरीदना चाहता है",
+      "आस पास की मांग दिखाओ", "आसपास की मांग दिखाओ", "आसपास की मांग", "आस पास की मांग", "पास की मांग दिखाओ", "पास की मांग",
+      "पास की जरूरतें", "नजदीकी जरूरतें", "नजदीकी मांग", "पास के खरीदार", "पास में क्या मांग है", "खरीदार क्या चाहते हैं",
+      "मांग दिखाओ", "मांग बताओ", "पास के rfq", "खुली जरूरतें", "खरीदार जरूरतें", "खरीदार ढूंढो", "क्या आसपास कोई खरीदार हैं", "आसपास कोई खरीदार", "कोई खरीदार हैं", "पास कोई खरीदार",
+      "paas me kise fasal chahiye", "aas paas ki maang dikhao", "paas ki maang dikhao", "paas ki maang", "paas ki jaruratein"
+    ],
     or: ["ପାଖର ଆବଶ୍ୟକତା", "ପାଖ RFQ", "କ୍ରେତା ଆବଶ୍ୟକତା", "ଖୋଲା ଆବଶ୍ୟକତା", "ଚାହିଦା", "ପାଖରେ ଆବଶ୍ୟକତା", "ନିକଟସ୍ଥ ଆବଶ୍ୟକତା", "କ୍ରେତାଙ୍କ ଚାହିଦା"],
     mr: ["जवळच्या गरजा", "जवळचे RFQ", "खरेदीदार गरजा", "उघड्या गरजा", "मागणी", "खरेदीदारांना काय हवे", "जवळील खरेदी", "जवळच्या खरेदी", "खरेदीदारांची मागणी"],
   },
   SEND_OFFER: {
     en: ["send offer", "send an offer", "submit offer", "make an offer", "give offer", "offer to sell", "place offer", "place a bid", "bid on rfq", "respond to rfq", "offer price", "send bid", "make a bid", "make an offer", "submit a bid", "offer"],
-    hi: ["ऑफर भेजो", "ऑफर दो", "कीमत भेजो", "ऑफर करो", "बेचने का ऑफर", "जवाब दो", "ऑफर बनाओ", "ऑफर पाठवा"],
+    hi: ["ऑफर भेजो", "ऑफर दो", "कीमत भेजो", "ऑफर करो", "बेचने का ऑफर", "जवाब दो", "ऑफर बनाओ", "ऑफर पाठवा", "offer bhejo", "offer do", "send offer"],
     or: ["ଅଫର ପଠାଅ", "ଅଫର ଦିଅ", "ମୂଲ୍ୟ ପଠାଅ", "ଅଫର କର", "ବିକ୍ରି ଅଫର", "ବିଡ ଦିଅ", "ବିଡ ପଠାଅ"],
     mr: ["ऑफर पाठवा", "अफर पाठवा", "ऑफर द्या", "किंमत पाठवा", "ऑफर करा", "विक्री ऑफर", "बोली लावा", "बोली पाठवा"],
   },
   MY_SENT_OFFERS: {
     en: ["my sent offers", "my offers", "offers i sent", "offers submitted", "show my offers", "view my offers", "my bids", "sent offers", "show my sent offers"],
-    hi: ["मेरे ऑफर", "मेरे भेजे ऑफर", "ऑफर दिखाओ", "मेरे बोल", "मेरे ऑफर दिखाओ", "क्या ऑफर भेजे", "मेरे भेजे गए ऑफर"],
+    hi: ["मेरे ऑफर", "मेरे भेजे ऑफर", "ऑफर दिखाओ", "मेरे बोल", "मेरे ऑफर दिखाओ", "क्या ऑफर भेजे", "मेरे भेजे गए ऑफर", "mere offer", "mere offers", "mere bheje offer"],
     or: ["ମୋର ଅଫର", "ମୋର ପଠାଇଥିବା ଅଫର", "ଅଫର ଦେଖାଅ", "ମୋର ପଠାଯାଇଥିବା ଅଫର"],
     mr: ["माझे ऑफर", "माझे पाठवलेले ऑफर", "ऑफर दाखवा", "माझे ऑफर दाखवा", "माझ्या पाठवलेल्या अफर"],
   },
   FORWARD_CONTRACTS: {
-    en: ["forward contracts", "my contracts", "show contracts", "view contracts", "contract status", "pre-booking", "my pre-bookings"],
-    hi: ["कॉन्ट्रैक्ट", "मेरे कॉन्ट्रैक्ट", "अग्रिम समझौता", "समझौते दिखाओ", "मेरे समझौते", "प्री-बुकिंग", "मेरे अग्रिम अनुबंध", "अग्रिम अनुबंध"],
+    en: ["forward contracts", "my contracts", "show contracts", "view contracts", "contract status", "pre-booking", "my pre-bookings", "mere forward contract dikhao", "mere pre booking dikhao"],
+    hi: [
+      "मेरे फॉरवर्ड कॉन्ट्रैक्ट दिखाओ", "मेरे फॉरवर्ड कॉन्ट्रैक्ट बताओ", "मेरे प्री बुकिंग दिखाओ", "मेरे प्री-बुकिंग दिखाओ", "मेरे कॉन्ट्रैक्ट दिखाओ",
+      "फॉरवर्ड कॉन्ट्रैक्ट दिखाओ", "फॉरवर्ड कॉन्ट्रैक्ट बताओ", "कॉन्ट्रैक्ट दिखाओ", "कॉन्ट्रैक्ट बताओ", "मेरे अनुबंध दिखाओ", "मेरे अनुबंध बताओ",
+      "अग्रिम समझौता दिखाओ", "मेरे समझौते दिखाओ", "प्री बुकिंग दिखाओ", "प्री-बुकिंग दिखाओ", "प्री बुकिंग", "प्री-बुकिंग", "अग्रिम अनुबंध", "कॉन्ट्रैक्ट",
+      "mere forward contract dikhao", "mere pre booking dikhao", "mere contract dikhao", "forward contract dikhao"
+    ],
     or: ["କନ୍ଟ୍ରାକ୍ଟ", "ମୋର କନ୍ଟ୍ରାକ୍ଟ", "ଚୁକ୍ତି", "ମୋର ଚୁକ୍ତି", "ଚୁକ୍ତି ସ୍ଥିତି"],
     mr: ["करार", "माझे करार", "पुढील करार", "करार दाखवा", "माझे करार दाखवा", "प्री-बुकिंग", "आमचे अग्रिम करार"],
   },
   PAYMENTS: {
     en: ["payment", "payments", "payment status", "my payment", "money", "paid", "payment info", "show payments", "view payments"],
-    hi: ["भुगतान", "भुगतान की स्थिति", "पैसे", "मेरा भुगतान", "पेमेंट", "पैसा मिला", "भुगतान दिखाओ"],
+    hi: ["भुगतान", "भुगतान की स्थिति", "पैसे", "मेरा भुगतान", "पेमेंट", "पैसा मिला", "भुगतान दिखाओ", "मेरा पैसा", "वॉलेट", "payment", "mera payment", "bhugtan dikhao"],
     or: ["ଭୁକ୍ତାନ", "ଭୁକ୍ତାନ ସ୍ଥିତି", "ଟଙ୍କା", "ମୋର ଭୁକ୍ତାନ", "ପେମେଣ୍ଟ"],
     mr: ["पेमेंट", "पेमेंट स्थिती", "पैसे", "माझे पेमेंट", "पेमेंट दाखवा"],
   },
   VIEW_PROFILE: {
-    en: ["show my profile", "edit my profile", "my profile", "profile", "my account", "farmer profile", "account details"],
-    hi: ["प्रोफाइल दिखाओ", "मेरी प्रोफाइल", "मेरा खाता", "प्रोफाइल", "मेरी जानकारी", "मेरा प्रोफाइल"],
+    en: ["show my profile", "edit my profile", "my profile", "profile", "my account", "farmer profile", "account details", "meri profile dikhao", "meri jankari batao"],
+    hi: [
+      "मेरी प्रोफाइल दिखाओ", "मेरी प्रोफाइल बताओ", "मेरी जानकारी बताओ", "मेरी जानकारी दिखाओ", "मेरा खाता दिखाओ", "मेरा खाता बताओ",
+      "मेरा प्रोफाइल दिखाओ", "मेरा प्रोफाइल बताओ", "प्रोफाइल दिखाओ", "प्रोफाइल बताओ", "मेरी जानकारी", "मेरा खाता", "खाता विवरण दिखाओ", "प्रोफाइल",
+      "meri profile dikhao", "meri profile batao", "meri jankari batao", "meri jankari dikhao", "mera khata dikhao"
+    ],
     or: ["ପ୍ରୋଫାଇଲ୍ ଦେଖାଅ", "ମୋର ପ୍ରୋଫାଇଲ୍", "ଖାତା", "ମୋର ବିବରଣୀ"],
     mr: ["प्रोफाइल दाखवा", "माझे प्रोफाइल", "माझे खाते", "प्रोफाइल", "माझी माहिती"],
   },
   LOGISTICS: {
     en: ["logistics", "shipment", "shipping cost", "fare calculator", "delivery cost", "transport", "logistics fare", "calculate fare", "how much for shipping"],
-    hi: ["लॉजिस्टिक्स", "शिपमेंट", "शिपिंग कॉस्ट", "किराया", "डिलीवरी कॉस्ट", "ट्रांसपोर्ट", "लॉजिस्टिक्स किराया", "किराया बताओ"],
+    hi: ["लॉजिस्टिक्स", "शिपमेंट", "शिपिंग कॉस्ट", "किराया", "डिलीवरी कॉस्ट", "ट्रांसपोर्ट", "लॉजिस्टिक्स किराया", "किराया बताओ", "परिवहन", "logistics", "gadi dikhao", "truck dikhao"],
     or: ["ଲଜିଷ୍ଟିକ୍ସ", "ଶିପମେଣ୍ଟ", "ଶିପିଂଗ ଖର୍ଚ୍ଚ", "ଭାଡା", "ଡେଲିଭରି ଖର୍ଚ୍ଚ", "ପରିବହନ"],
     mr: ["लॉजिस्टिक्स", "शिपमेंट", "शिपिंग खर्च", "भाडे", "डिलिव्हरी खर्च", "वाहतूक"],
   },
   RUN_QUALITY_INSPECTION: {
     en: ["run quality inspection", "ai quality check", "ai grading", "quality inspection", "inspect crop", "grade produce", "quality check", "check freshness", "visual grading"],
-    hi: ["गुणवत्ता जांच", "क्वालिटी चेक", "ग्रेडिंग", "फसल जांच", "गुणवत्ता निरीक्षण"],
+    hi: ["गुणवत्ता जांच", "क्वालिटी चेक", "ग्रेडिंग", "फसल जांच", "गुणवत्ता निरीक्षण", "quality check", "grading", "fasal janch"],
     or: ["ଗୁଣବତ୍ତା ଯାଞ୍ଚ", "ଗ୍ରେଡିଂ", "କ୍ୱାଲିଟି ଚେକ"],
     mr: ["गुणवत्ता तपासणी", "क्वालिटी चेक", "ग्रेडिंग", "फसल तपासणी"],
   },
   MANDI_FORECAST: {
     en: ["mandi forecast", "price forecast", "price prediction", "will prices rise", "mandi advisor", "selling advice", "price trend", "forecast"],
-    hi: ["मंडी पूर्वानुमान", "भाव पूर्वानुमान", "मूल्य भविष्यवाणी", "क्या भाव बढ़ेंगे", "बेचने की सलाह", "भाव बढ़ेगा"],
+    hi: ["मंडी पूर्वानुमान", "भाव पूर्वानुमान", "मूल्य भविष्यवाणी", "क्या भाव बढ़ेंगे", "बेचने की सलाह", "भाव बढ़ेगा", "mandi forecast", "bhav bhavishyavani"],
     or: ["ମଣ୍ଡି ପୂର୍ବାନୁମାନ", "ଦର ପୂର୍ବାନୁମାନ", "ଦର ବଢ଼ିବ"],
     mr: ["मंडी अंदाज", "भाव अंदाज", "किंमत अंदाज", "भाव वाढतील का"],
   },
   ASK_HELP: {
-    en: ["what can you do", "help me", "help", "features", "what features are available", "how to use", "assistant help", "capabilities"],
-    hi: ["तुम क्या कर सकते हो", "मदद करो", "सहायता", "क्या कर सकते हो", "मदद", "क्या सुविधाएं हैं"],
+    en: ["what can you do", "help me", "help", "features", "what features are available", "how to use", "assistant help", "capabilities", "tum kya kar sakte ho", "meri madad karo"],
+    hi: [
+      "तुम क्या कर सकते हो", "तुम क्या कर सकती हो", "मेरी मदद करो", "मैं क्या कर सकता हूँ", "मैं क्या कर सकता हूं",
+      "क्या क्या कर सकते हो", "सहायता करो", "सहायता चाहिए", "मदद चाहिए", "मदद करो", "सहायता", "मदद",
+      "क्या सुविधाएं हैं", "आप क्या कर सकते हैं", "क्या मदद कर सकते हो", "कैसे इस्तेमाल करें",
+      "tum kya kar sakte ho", "meri madad karo", "main kya kar sakta hun", "main kya kar sakti hun", "madad karo", "madad chahiye"
+    ],
     or: ["ଆପଣ କଣ କରିପାରିବେ", "ସାହାଯ୍ୟ କରନ୍ତୁ", "ସାହାଯ୍ୟ", "କଣ କରିପାରିବେ"],
     mr: ["तुम्ही काय करू शकता", "मदत करा", "मदत", "काय सुविधा आहेत"],
   },
@@ -245,12 +297,21 @@ const TRIGGERS = {
 };
 
 /**
- * Normalize text for matching.
+ * Normalize text for matching, handling Devanagari nuktas, dandas, and punctuation.
  */
 export function normalizeText(text) {
   return String(text || "")
     .toLowerCase()
-    .replace(/[.!?;:"'()\[\]{}]/g, " ")
+    .replace(/\u093C/g, "") // strip nukta sign
+    .replace(/फ़/g, "फ")
+    .replace(/ज़/g, "ज")
+    .replace(/क़/g, "क")
+    .replace(/ख़/g, "ख")
+    .replace(/ग़/g, "ग")
+    .replace(/ड़/g, "ड")
+    .replace(/ढ़/g, "ढ")
+    .replace(/(\d),(\d)/g, "$1$2") // preserve numbers with thousands separators like 1,200 -> 1200
+    .replace(/[.!?;:"'()\[\]{}।॥,\-_/\\|]/g, " ")
     .replace(/\s+/g, " ")
     .trim();
 }
@@ -302,7 +363,12 @@ export function extractCrop(text) {
     /([^\s]+)\s+(?:का|की|चे|च्या|ର)\s+(?:भाव|दाम|कीमत|दर|मंडी|दरा)/i,
   ];
 
-  const stopWords = new Set(["the", "a", "an", "is", "of", "for", "in", "to", "my", "today", "todays", "current", "live", "check", "show", "tell", "what", "mandi", "market", "price", "rate", "prices", "rates", "cost", "all"]);
+  const stopWords = new Set([
+    "the", "a", "an", "is", "of", "for", "in", "to", "my", "today", "todays", "current", "live", "check", "show", "tell", "what", "mandi", "market", "price", "rate", "prices", "rates", "cost", "all",
+    "मंडी", "बाजार", "बाज़ार", "दाम", "भाव", "रेट", "कीमत", "दर", "दरा", "आज", "का", "की", "के", "को", "में", "से", "पर", "लिए", "बताओ", "दिखाओ", "बताइए", "दिखाइए", "बता", "दिखा", "क्या", "है", "हैं", "मेरी", "मेरे", "मेरा", "मुझे", "अपनी", "अपने", "अपना", "पास", "फसल", "फसलें", "उपज", "ऑर्डर", "डिटेल", "जानकारी", "प्रोफाइल", "डिलीवरी", "चाहिए", "नया", "नई", "जोड़ो", "जोड़ना", "ऐड", "करो", "करना", "करनी", "दीजिए", "दीजिये", "मदद", "सहायता", "कॉन्ट्रैक्ट", "अनुबंध", "समझौता", "बुकिंग", "rfq", "order", "delivery", "profile", "contract", "produce", "crop", "crops",
+    "ଭାଉ", "ଦର", "ମଣ୍ଡି", "ଦାମ", "ମୂଲ୍ୟ", "ଫସଲ", "ମୋର", "ଆଜିର", "କଣ", "ଅଛି", "ଦେଖାଅ", "କହନ୍ତୁ",
+    "भाव", "दर", "किंमत", "बाजार", "पीक", "माझे", "माझी", "आजचा", "काय", "आहे", "दाखवा", "सांगा"
+  ]);
 
   for (const pat of patterns) {
     const match = normalized.match(pat);
@@ -392,16 +458,48 @@ export function extractDate(text) {
  * Affirmation parser (yes/no)
  */
 export function parseAffirmation(text, lang = "hi") {
-  const lower = normalizeText(text);
-  const yesWords = ["yes", "yeah", "yep", "sure", "correct", "haan", "ha", "हाँ", "जी हाँ", "सही", "ठीक", "ହଁ", "ହଁ ଆଜ୍ଞା", "हो", "होय", "बरोबर"];
-  const noWords = ["no", "nope", "wrong", "incorrect", "nahi", "nah", "नहीं", "ना", "गलत", "ନାହିଁ", "ଭୁଲ", "नाही", "चूक"];
+  const raw = String(text || "").trim();
+  if (!raw) return "unknown";
 
-  for (const w of noWords) {
-    if (lower.includes(w)) return "no";
+  const normalized = normalizeText(raw)
+    .replace(/\u0901/g, "\u0902"); // normalize chandrabindu to anusvara so हाँ and हां match identically
+
+  const yesPhrases = [
+    "हाँ", "हां", "जी हाँ", "जी हां", "हाँ जी", "हां जी",
+    "हाँ कर दो", "हां कर दो", "कर दो", "कर दीजिए", "कर दो जी",
+    "ठीक है", "बिल्कुल", "सही है", "पुष्टि करें", "पुष्टि करो",
+    "haan", "ha", "ji haan", "ji ha", "haan ji", "haan kar do", "kar do", "theek hai", "bilkul", "sahi hai", "pakka",
+    "yes", "yeah", "yep", "sure", "correct", "confirm", "proceed", "ok", "okay", "do it",
+    "ହଁ", "ହଁ ଆଜ୍ଞା", "ଠିକ ଅଛି",
+    "हो", "होय", "बरोबर", "करा"
+  ];
+
+  const noPhrases = [
+    "नहीं", "नही", "ना", "मत करो", "मत कीजिए", "रद्द करो", "रद्द करें", "रद्द",
+    "कैंसल करो", "कैंसल करें", "कैंसल", "कैंसिल करो", "कैंसिल", "रोक दो", "रुको", "मना",
+    "nahi", "nah", "mat karo", "radd karo", "cancel karo", "roko",
+    "no", "nope", "wrong", "incorrect", "cancel", "stop", "abort",
+    "ନାହିଁ", "ନା", "ବାତିଲ", "ଭୁଲ",
+    "नाही", "नको", "रद्द करा", "चूक"
+  ];
+
+  // Helper for whole-word / exact boundary matching
+  function hasPhrase(target, phrase) {
+    const normPhrase = normalizeText(phrase).replace(/\u0901/g, "\u0902");
+    if (target === normPhrase) return true;
+    const re = new RegExp(`(?:^|\\s)${escapeRegex(normPhrase)}(?:$|\\s)`, "i");
+    return re.test(target);
   }
-  for (const w of yesWords) {
-    if (lower.includes(w)) return "yes";
+
+  // Check negative phrases first so "नहीं हाँ" or "ना" aren't false-affirmed
+  for (const phrase of noPhrases) {
+    if (hasPhrase(normalized, phrase)) return "no";
   }
+
+  for (const phrase of yesPhrases) {
+    if (hasPhrase(normalized, phrase)) return "yes";
+  }
+
   return "unknown";
 }
 
@@ -478,7 +576,7 @@ const EDIT_ACTION_RE =
 
 function scoreIntent(intent, normalized, language) {
   const triggers = TRIGGERS[intent] || {};
-  const langTable = triggers[language] || triggers.en || [];
+  const langTable = (language && triggers[language]) ? triggers[language] : (triggers.hi || triggers.en || []);
   let score = 0;
   for (const kw of langTable) {
     const normKw = normalizeText(kw);
@@ -486,6 +584,17 @@ function scoreIntent(intent, normalized, language) {
       score += 2;
     } else if (normalized.includes(normKw)) {
       score += 1;
+    }
+  }
+  // Also check English/Hinglish triggers if language is Hindi and text has ASCII
+  if ((language === "hi" || language === "hinglish") && /[a-z]/i.test(normalized) && triggers.en) {
+    for (const kw of triggers.en) {
+      const normKw = normalizeText(kw);
+      if (matchesPhrase(normalized, normKw)) {
+        score += 2;
+      } else if (normalized.includes(normKw)) {
+        score += 1;
+      }
     }
   }
   return score;

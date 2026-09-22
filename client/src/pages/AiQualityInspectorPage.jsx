@@ -1,5 +1,6 @@
 import React, { useState, useRef } from "react";
 import { Link } from "react-router-dom";
+import { gradeCropQuality } from "../api/ai.js";
 
 const CROPS = [
   "Tomato", "Wheat", "Rice/Paddy", "Onion", "Potato",
@@ -7,14 +8,50 @@ const CROPS = [
   "Mango", "Banana", "Garlic", "Ginger", "Turmeric", "Chilli", "Mustard"
 ];
 
+const GRADE_CONFIG = {
+  A: {
+    label: "Grade A",
+    subtitle: "High Quality",
+    badgeClass: "bg-emerald-100 text-emerald-800 border-emerald-300",
+    headerBg: "bg-emerald-50 border-emerald-200",
+    textColor: "text-emerald-800",
+    icon: "🌟",
+  },
+  B: {
+    label: "Grade B",
+    subtitle: "Standard Market Quality",
+    badgeClass: "bg-blue-100 text-blue-800 border-blue-300",
+    headerBg: "bg-blue-50 border-blue-200",
+    textColor: "text-blue-800",
+    icon: "✅",
+  },
+  C: {
+    label: "Grade C",
+    subtitle: "Secondary / Processing Quality",
+    badgeClass: "bg-amber-100 text-amber-800 border-amber-300",
+    headerBg: "bg-amber-50 border-amber-200",
+    textColor: "text-amber-800",
+    icon: "⚠️",
+  },
+  REJECTED: {
+    label: "Rejected",
+    subtitle: "Unfit or Insufficient Image",
+    badgeClass: "bg-red-100 text-red-800 border-red-300",
+    headerBg: "bg-red-50 border-red-200",
+    textColor: "text-red-800",
+    icon: "❌",
+  },
+};
+
 export default function AiQualityInspectorPage() {
   const [selectedCrop, setSelectedCrop] = useState("Tomato");
+  const [imageFile, setImageFile] = useState(null);
   const [imageSrc, setImageSrc] = useState(null);
   const [isAnalyzing, setIsAnalyzing] = useState(false);
   const [result, setResult] = useState(null);
-  
+  const [error, setError] = useState(null);
+
   const fileInputRef = useRef(null);
-  const canvasRef = useRef(null);
 
   const handleImageUpload = (e) => {
     const file = e.target.files?.[0];
@@ -23,164 +60,74 @@ export default function AiQualityInspectorPage() {
         alert("Please upload a valid image file.");
         return;
       }
+      setImageFile(file);
       const url = URL.createObjectURL(file);
       setImageSrc(url);
       setResult(null);
+      setError(null);
     }
   };
 
-  const RGBtoHSV = (r, g, b) => {
-    r /= 255; g /= 255; b /= 255;
-    const v = Math.max(r, g, b), c = v - Math.min(r, g, b);
-    const h = c && ((v === r) ? (g - b) / c : ((v === g) ? 2 + (b - r) / c : 4 + (r - g) / c)); 
-    return [60 * (h < 0 ? h + 6 : h), v && c / v, v];
+  const handleClearImage = () => {
+    setImageFile(null);
+    setImageSrc(null);
+    setResult(null);
+    setError(null);
+    if (fileInputRef.current) {
+      fileInputRef.current.value = "";
+    }
   };
 
-  const analyzeImage = () => {
-    if (!imageSrc) return;
+  const analyzeImage = async () => {
+    if (isAnalyzing || !imageFile) {
+      if (!imageFile) setError("Please select a crop photo to analyze.");
+      return;
+    }
+
     setIsAnalyzing(true);
-    
-    // Artificial slight delay for UX (makes it feel like it's "thinking")
-    setTimeout(() => {
-      const canvas = canvasRef.current;
-      const ctx = canvas.getContext("2d");
-      const img = new Image();
-      img.crossOrigin = "Anonymous";
-      
-      img.onload = () => {
-        // Draw image to canvas, scaled down to max 400px for performance
-        const maxDim = 400;
-        let w = img.width;
-        let h = img.height;
-        if (w > maxDim || h > maxDim) {
-          const ratio = Math.min(maxDim / w, maxDim / h);
-          w = Math.floor(w * ratio);
-          h = Math.floor(h * ratio);
-        }
-        
-        canvas.width = w;
-        canvas.height = h;
-        ctx.drawImage(img, 0, 0, w, h);
-        
-        try {
-          const imgData = ctx.getImageData(0, 0, w, h).data;
-          let totalCropPixels = 0;
-          let blemishPixels = 0;
-          let severeRotPixels = 0;
-          
-          for (let i = 0; i < imgData.length; i += 4) {
-            const r = imgData[i];
-            const g = imgData[i+1];
-            const b = imgData[i+2];
-            
-            const [hsvH, hsvS, hsvV] = RGBtoHSV(r, g, b);
-            
-            // Very basic background removal (ignore grays/blacks/whites)
-            if (hsvS > 0.15 && hsvV > 0.15 && hsvV < 0.95) {
-              totalCropPixels++;
-              
-              // Detect severe rot (very dark spots that aren't black background)
-              if (hsvV < 0.25) {
-                severeRotPixels++;
-              }
-              // Detect blemishes/discoloration (low saturation, brownish, or unusually dark)
-              else if (hsvS < 0.35 && hsvV < 0.45) {
-                blemishPixels++;
-              }
-            }
-          }
-          
-          if (totalCropPixels < (w * h * 0.05)) {
-            // Not enough crop detected (probably a white/black image or not produce)
-            setResult({
-              grade: "Unable to assess reliably",
-              confidence: 0,
-              score: 0,
-              analysis: "Could not clearly detect the produce. Ensure the image is well-lit, in focus, and contains the actual crop.",
-              color: "text-gray-500",
-              bgColor: "bg-gray-100",
-              borderColor: "border-gray-200",
-              icon: "⚠️"
-            });
-            setIsAnalyzing(false);
-            return;
-          }
-          
-          const severeRatio = severeRotPixels / totalCropPixels;
-          const blemishRatio = blemishPixels / totalCropPixels;
-          
-          let grade, score, analysis, color, bgColor, borderColor, Icon;
-          
-          if (severeRatio > 0.08 || blemishRatio > 0.30) {
-            grade = "Rejected";
-            score = Math.max(10, Math.floor(45 - (severeRatio * 100)));
-            analysis = `Rejected ${selectedCrop} sample. Clearly visible rot, severe bruising, or extensive damage detected. Exceeds acceptable commercial limits.`;
-            color = "text-red-600";
-            bgColor = "bg-red-50";
-            borderColor = "border-red-200";
-            Icon = "❌";
-          } else if (severeRatio > 0.02 || blemishRatio > 0.15) {
-            grade = "Grade C";
-            score = Math.floor(65 - (blemishRatio * 50));
-            analysis = `Secondary grade ${selectedCrop}. Produce displays visible cosmetic imperfections, bruising, or surface damage. Suitable for processing.`;
-            color = "text-yellow-600";
-            bgColor = "bg-yellow-50";
-            borderColor = "border-yellow-200";
-            Icon = "⚠️";
-          } else if (severeRatio > 0.005 || blemishRatio > 0.05) {
-            grade = "Grade B";
-            score = Math.floor(82 - (blemishRatio * 30));
-            analysis = `Standard commercial-grade ${selectedCrop}. Sound and marketable with only minor cosmetic skin variations.`;
-            color = "text-blue-600";
-            bgColor = "bg-blue-50";
-            borderColor = "border-blue-200";
-            Icon = "✅";
+    setError(null);
+    setResult(null);
+
+    try {
+      const response = await gradeCropQuality(selectedCrop, imageFile);
+
+      if (!response.ok) {
+        let errorMsg = response.data?.message;
+        if (!errorMsg) {
+          if (response.status === 429) {
+            errorMsg = "Gemini rate limit reached. Please wait a moment and try again.";
+          } else if (response.status === 503) {
+            errorMsg = "Gemini service is temporarily unavailable. Please try again.";
+          } else if (response.status === 504) {
+            errorMsg = "Gemini analysis took too long. Please try again.";
+          } else if (response.status === 408) {
+            errorMsg = "AI vision request timed out. Please try again.";
+          } else if (response.status === 401 || response.status === 403) {
+            errorMsg = "Gemini authentication failed. Please check the server configuration.";
+          } else if (response.status === 400) {
+            errorMsg = "Invalid image analysis request.";
           } else {
-            grade = "Grade A";
-            score = Math.min(98, Math.floor(95 - (blemishRatio * 10)));
-            analysis = `High-quality ${selectedCrop} sample. The surface is sound, intact, and exhibits healthy coloration. Meets APMC Grade A standards.`;
-            color = "text-green-600";
-            bgColor = "bg-green-50";
-            borderColor = "border-green-200";
-            Icon = "✅";
+            errorMsg = "AI vision analysis failed. Please try again.";
           }
-          
-          setResult({
-            grade,
-            confidence: Math.floor(85 + (Math.random() * 10)), // Simulated confidence 85-95%
-            score,
-            analysis,
-            color,
-            bgColor,
-            borderColor,
-            icon: Icon
-          });
-          
-        } catch (e) {
-          console.error("Canvas pixel analysis failed", e);
-          setResult({
-            grade: "Unable to assess reliably",
-            confidence: 0,
-            score: 0,
-            analysis: "An error occurred while analyzing the image pixels.",
-            color: "text-gray-500",
-            bgColor: "bg-gray-100",
-            borderColor: "border-gray-200",
-            icon: "⚠️"
-          });
         }
-        
+        setError(errorMsg);
         setIsAnalyzing(false);
-      };
-      
-      img.onerror = () => {
-        setIsAnalyzing(false);
-        alert("Failed to load image for analysis.");
-      };
-      
-      img.src = imageSrc;
-    }, 1200);
+        return;
+      }
+
+      const data = response.data;
+      setResult(data);
+    } catch (err) {
+      console.error("AI Quality Inspection Error:", err);
+      setError("AI vision analysis failed. Please try again.");
+    } finally {
+      setIsAnalyzing(false);
+    }
   };
+
+  const isVerifiedProduce = Boolean(result && result.isProduce && result.matchesSelectedCrop);
+  const gradeKey = result?.qualityAssessment?.grade || "REJECTED";
+  const gradeInfo = GRADE_CONFIG[gradeKey] || GRADE_CONFIG.REJECTED;
 
   return (
     <div className="min-h-screen bg-gray-50 pb-12">
@@ -196,7 +143,7 @@ export default function AiQualityInspectorPage() {
               <h1 className="text-xl font-bold text-gray-900 tracking-tight">AI Quality Inspector</h1>
             </div>
             <div className="text-sm text-gray-500 hidden sm:block font-medium">
-              Real-time Edge Vision
+              Google Gemini Multimodal Vision
             </div>
           </div>
         </div>
@@ -218,7 +165,11 @@ export default function AiQualityInspectorPage() {
                 </label>
                 <select
                   value={selectedCrop}
-                  onChange={(e) => setSelectedCrop(e.target.value)}
+                  onChange={(e) => {
+                    setSelectedCrop(e.target.value);
+                    setResult(null);
+                    setError(null);
+                  }}
                   className="w-full sm:w-1/2 p-3 border border-gray-300 rounded-xl shadow-sm focus:ring-2 focus:ring-green-500 focus:border-green-500 transition-all bg-gray-50 hover:bg-white"
                 >
                   {CROPS.map(c => (
@@ -242,8 +193,9 @@ export default function AiQualityInspectorPage() {
                         className="max-h-64 object-contain rounded-lg shadow-md mb-4 transition-transform duration-300 group-hover:scale-[1.02]"
                       />
                       <button 
-                        onClick={() => { setImageSrc(null); setResult(null); }}
+                        onClick={handleClearImage}
                         className="absolute -top-3 -right-3 bg-red-100 text-red-600 rounded-full p-2 hover:bg-red-200 shadow-sm transition-colors"
+                        title="Remove photo"
                       >
                         <span className="text-xl">❌</span>
                       </button>
@@ -255,7 +207,7 @@ export default function AiQualityInspectorPage() {
                       <span className="text-3xl text-green-600">🖼️</span>
                     </div>
                     <p className="text-gray-700 font-medium mb-1">Click to upload photo</p>
-                    <p className="text-gray-500 text-sm mb-4">JPEG, PNG up to 10MB</p>
+                    <p className="text-gray-500 text-sm mb-4">JPEG, PNG, WebP up to 10MB</p>
                     <button
                       onClick={() => fileInputRef.current?.click()}
                       className="px-6 py-2.5 bg-white border border-gray-300 rounded-lg text-sm font-medium text-gray-700 hover:bg-gray-50 shadow-sm transition-colors flex items-center"
@@ -274,8 +226,13 @@ export default function AiQualityInspectorPage() {
                 />
               </div>
 
-              {/* Hidden canvas for pixel processing */}
-              <canvas ref={canvasRef} className="hidden" />
+              {/* Error Message */}
+              {error && (
+                <div className="p-4 rounded-xl bg-red-50 border border-red-200 text-red-700 text-sm flex items-start">
+                  <span className="mr-2 text-lg">⚠️</span>
+                  <div className="flex-1">{error}</div>
+                </div>
+              )}
 
               {/* Action Button */}
               {imageSrc && !result && (
@@ -295,7 +252,7 @@ export default function AiQualityInspectorPage() {
                           <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle>
                           <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
                         </svg>
-                        Analyzing Pixels...
+                        Analyzing crop with AI Vision...
                       </>
                     ) : (
                       <>
@@ -310,50 +267,104 @@ export default function AiQualityInspectorPage() {
           </div>
         </div>
 
-        {/* Results Section */}
+        {/* Real Gemini Verification & Quality Assessment Section */}
         {result && (
-          <div className={`mt-8 rounded-2xl border overflow-hidden shadow-lg animate-in fade-in slide-in-from-bottom-4 duration-500 ${result.borderColor} bg-white`}>
-            <div className={`px-6 py-4 border-b ${result.bgColor} ${result.borderColor} flex items-center justify-between`}>
-              <div className="flex items-center">
-                <span className={`text-3xl mr-3 ${result.color}`}>{result.icon}</span>
-                <h3 className={`text-2xl font-bold ${result.color}`}>{result.grade}</h3>
+          <div className="mt-8 rounded-2xl border overflow-hidden shadow-lg animate-in fade-in slide-in-from-bottom-4 duration-500 border-gray-200 bg-white">
+            {/* Case 1: Non-Produce Rejection */}
+            {result.isProduce === false ? (
+              <div className="px-6 py-4 border-b bg-red-50 border-red-200 flex items-center justify-between">
+                <div className="flex items-center">
+                  <span className="text-3xl mr-3 text-red-600">❌</span>
+                  <div>
+                    <h3 className="text-xl font-bold text-red-700">Non-Produce Image Detected</h3>
+                    <p className="text-sm text-red-600 font-medium">Image does not appear to contain a valid agricultural product.</p>
+                  </div>
+                </div>
               </div>
-              {result.score > 0 && (
+            ) : result.matchesSelectedCrop === false ? (
+              /* Case 2: Crop Mismatch */
+              <div className="px-6 py-4 border-b bg-amber-50 border-amber-200 flex items-center justify-between">
+                <div className="flex items-center">
+                  <span className="text-3xl mr-3 text-amber-600">⚠️</span>
+                  <div>
+                    <h3 className="text-xl font-bold text-amber-800">Crop Mismatch Detected</h3>
+                    <p className="text-sm text-amber-700 font-medium">The uploaded image does not match the selected crop.</p>
+                  </div>
+                </div>
+              </div>
+            ) : (
+              /* Case 3: Verified Produce & Quality Assessment */
+              <div className={`px-6 py-4 border-b ${gradeInfo.headerBg} flex items-center justify-between`}>
+                <div className="flex items-center">
+                  <span className="text-3xl mr-3">{gradeInfo.icon}</span>
+                  <div>
+                    <h3 className={`text-xl font-bold ${gradeInfo.textColor}`}>AI-Assisted Crop Quality Assessment</h3>
+                    <p className="text-sm text-gray-600 font-medium">Authentic {selectedCrop} verified and visually evaluated.</p>
+                  </div>
+                </div>
                 <div className="text-right">
-                  <div className="text-sm text-gray-500 font-medium">Quality Score</div>
-                  <div className={`text-2xl font-bold ${result.color}`}>{result.score}/100</div>
+                  <span className={`inline-flex items-center px-4 py-1.5 rounded-full text-base font-bold border ${gradeInfo.badgeClass}`}>
+                    {gradeInfo.label} ({gradeInfo.subtitle})
+                  </span>
+                </div>
+              </div>
+            )}
+            
+            {/* Details Body */}
+            <div className="p-6 sm:p-8 space-y-6 bg-white">
+              {/* Quality Details (Shown ONLY if isProduce && matchesSelectedCrop) */}
+              {isVerifiedProduce && result.qualityAssessment && (
+                <div className="space-y-4">
+                  <div>
+                    <h4 className="text-xs uppercase tracking-wider font-semibold text-gray-500 mb-1">Quality Assessment Summary</h4>
+                    <p className="text-gray-900 text-base leading-relaxed bg-gray-50 p-4 rounded-xl border border-gray-100">
+                      {result.qualityAssessment.reasons || result.analysis}
+                    </p>
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div className="bg-gray-50 p-4 rounded-xl border border-gray-100">
+                      <div className="text-xs uppercase tracking-wider font-semibold text-gray-500 mb-1">Freshness Assessment</div>
+                      <div className="text-sm text-gray-800">{result.qualityAssessment.freshnessAssessment || "Standard"}</div>
+                    </div>
+                    <div className="bg-gray-50 p-4 rounded-xl border border-gray-100">
+                      <div className="text-xs uppercase tracking-wider font-semibold text-gray-500 mb-1">Visible Defects</div>
+                      <div className="text-sm text-gray-800">{result.qualityAssessment.visibleDefects || "None significant observed"}</div>
+                    </div>
+                  </div>
                 </div>
               )}
-            </div>
-            
-            <div className="p-6 sm:p-8 space-y-6 bg-white">
+
+              {/* Visual Analysis (Shown for all cases) */}
               <div>
-                <h4 className="text-xs uppercase tracking-wider font-semibold text-gray-500 mb-2">Visual Analysis</h4>
-                <p className="text-gray-800 text-lg leading-relaxed">{result.analysis}</p>
+                <h4 className="text-xs uppercase tracking-wider font-semibold text-gray-500 mb-1">AI Visual Evidence</h4>
+                <p className="text-gray-700 text-sm leading-relaxed">{result.analysis || "Analysis complete."}</p>
               </div>
               
-              {result.confidence > 0 && (
-                <div className="grid grid-cols-2 gap-4 pt-4 border-t border-gray-100">
-                  <div className="bg-gray-50 p-4 rounded-xl border border-gray-100">
-                    <div className="text-sm text-gray-500 mb-1">AI Confidence</div>
-                    <div className="font-semibold text-gray-900">{result.confidence}%</div>
-                  </div>
-                  <div className="bg-gray-50 p-4 rounded-xl border border-gray-100">
-                    <div className="text-sm text-gray-500 mb-1">Detected Crop</div>
-                    <div className="font-semibold text-gray-900">{selectedCrop}</div>
-                  </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-4 border-t border-gray-100">
+                <div className="bg-gray-50 p-4 rounded-xl border border-gray-100">
+                  <div className="text-sm text-gray-500 mb-1">Selected Crop</div>
+                  <div className="font-semibold text-gray-900">{selectedCrop}</div>
+                </div>
+                <div className="bg-gray-50 p-4 rounded-xl border border-gray-100">
+                  <div className="text-sm text-gray-500 mb-1">Detected Produce</div>
+                  <div className="font-semibold text-gray-900">{result.detectedCrop || "None"}</div>
+                </div>
+              </div>
+
+              {/* Disclaimer */}
+              {isVerifiedProduce && (
+                <div className="text-xs text-gray-400 italic pt-2 border-t border-gray-100">
+                  * Note: This AI-assisted visual quality grading is based on photograph clarity and observable features. It does not replace a physical laboratory certification.
                 </div>
               )}
               
               <div className="flex justify-end pt-4">
                 <button
-                  onClick={() => {
-                    setImageSrc(null);
-                    setResult(null);
-                  }}
+                  onClick={handleClearImage}
                   className="px-5 py-2 text-sm font-medium text-gray-600 bg-gray-100 rounded-lg hover:bg-gray-200 transition-colors"
                 >
-                  Analyze Another
+                  Analyze Another Photo
                 </button>
               </div>
             </div>

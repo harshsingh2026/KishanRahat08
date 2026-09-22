@@ -15,13 +15,26 @@ export function createDevOrder(data) {
   const random = Math.random().toString(36).slice(2, 8).toUpperCase();
   const orderNumber = data.orderNumber || `KR-${dateStr}-${random}`;
 
+  const items = Array.isArray(data.items) ? data.items : [];
+  const primaryItem = items[0] || {};
   const order = {
     _id: objectId,
     id: idStr,
+    orderId: orderNumber,
     orderNumber,
     buyerId: data.buyerId,
     sellerId: data.sellerId,
-    items: Array.isArray(data.items) ? data.items : [],
+    farmerId: data.farmerId || undefined,
+    wholesalerId: data.wholesalerId || undefined,
+    retailerId: data.retailerId || undefined,
+    produceId: data.produceId || primaryItem.produceId || undefined,
+    listingId: data.listingId || primaryItem.listingId || undefined,
+    crop: data.crop || primaryItem.cropName || "Produce",
+    cropName: data.cropName || primaryItem.cropName || "Produce",
+    quantity: data.quantity !== undefined ? data.quantity : (primaryItem.quantity || items.reduce((acc, i) => acc + (Number(i.quantity) || 0), 0)),
+    unit: data.unit || primaryItem.unit || "kg",
+    price: data.price !== undefined ? data.price : (primaryItem.unitPrice || primaryItem.price || 0),
+    items,
     subtotal: Number(data.subtotal) || 0,
     deliveryFee: Number(data.deliveryFee) || 0,
     totalAmount: Number(data.totalAmount) || Number(data.subtotal) || 0,
@@ -34,12 +47,42 @@ export function createDevOrder(data) {
     notes: data.notes || "",
     pickupOtp: data.pickupOtp || null,
     deliveryOtp: data.deliveryOtp || null,
-    payment: data.payment || { status: "unpaid", amount: data.totalAmount || 0, method: "cash" },
+    pickedUp: data.pickedUp || false,
+    pickedUpAt: data.pickedUpAt || null,
+    delivered: data.delivered || false,
+    deliveredAt: data.deliveredAt || null,
+    settled: data.settled || false,
+    settledAt: data.settledAt || null,
+    completed: data.completed || false,
+    completedAt: data.completedAt || null,
+    advanceAmount: Number(data.advanceAmount) || 0,
+    remainingAmount: Number(data.remainingAmount) || 0,
+    payment: data.payment || {
+      status: "unpaid",
+      amount: data.totalAmount || 0,
+      advanceAmount: Number(data.advanceAmount) || 0,
+      remainingAmount: Number(data.remainingAmount) || 0,
+      method: "cash",
+      transactionReference: "",
+    },
+    settlement: data.settlement || {
+      status: data.deliveryStatus === "SETTLED" ? "SETTLED" : "pending",
+      orderTotal: Number(data.totalAmount) || Number(data.subtotal) || 0,
+      advancePaid: Number(data.advanceAmount) || 0,
+      remainingAmount: Number(data.remainingAmount) || 0,
+      paymentStatus: data.deliveryStatus === "SETTLED" ? "SETTLED" : "pending",
+      transactionReference: "",
+      farmerEarnings: Number(data.totalAmount || data.subtotal || 0) - (Number(data.deliveryFee) || 0),
+      buyerPayment: Number(data.totalAmount) || Number(data.subtotal) || 0,
+      logisticsFee: Number(data.deliveryFee) || 0,
+      logisticsPaymentStatus: data.deliveryStatus === "SETTLED" ? "SETTLED" : "pending",
+      settledAt: data.settledAt || null,
+    },
     statusLog: Array.isArray(data.statusLog) ? data.statusLog : [{ status: data.status || "confirmed", note: "Order created." }],
     createdAt: data.createdAt || new Date(),
     updatedAt: data.updatedAt || new Date(),
     toJSON() {
-      return { ...this, id: this.id || this._id.toString() };
+      return { ...this, id: this.id || this._id.toString(), orderId: this.orderNumber || this.id };
     },
   };
 
@@ -93,9 +136,19 @@ export function createDevShipment(data) {
   const shipment = {
     _id: objectId,
     id: idStr,
+    shipmentId: trackingNumber,
     orderId: data.orderId,
+    orderNumber: data.orderNumber || (data.orderId?.orderNumber || ""),
     sellerId: data.sellerId,
     buyerId: data.buyerId,
+    farmerId: data.farmerId || undefined,
+    wholesalerId: data.wholesalerId || undefined,
+    retailerId: data.retailerId || undefined,
+    produceId: data.produceId || undefined,
+    crop: data.crop || data.cropName || "",
+    cropName: data.cropName || data.crop || "",
+    quantity: data.quantity !== undefined ? data.quantity : 0,
+    unit: data.unit || "kg",
     logisticsPartnerId: data.logisticsPartnerId || null,
     driverName: data.driverName || "",
     vehicleNumber: data.vehicleNumber || "",
@@ -104,8 +157,12 @@ export function createDevShipment(data) {
     deliveryStatus: data.deliveryStatus || "ASSIGNED",
     pickedUp: Boolean(data.pickedUp),
     delivered: Boolean(data.delivered),
-    pickupAddress: data.pickupAddress || "",
-    deliveryAddress: data.deliveryAddress || "",
+    pickupAddress: data.pickupAddress || data.pickupLocation || "",
+    pickupLocation: data.pickupLocation || data.pickupAddress || "",
+    deliveryAddress: data.deliveryAddress || data.deliveryLocation || "",
+    deliveryLocation: data.deliveryLocation || data.deliveryAddress || "",
+    pickupOtp: data.pickupOtp || "",
+    deliveryOtp: data.deliveryOtp || "",
     pickupCoordinates: Array.isArray(data.pickupCoordinates) ? data.pickupCoordinates : [0, 0],
     deliveryCoordinates: Array.isArray(data.deliveryCoordinates) ? data.deliveryCoordinates : [0, 0],
     // Live vehicle GPS position ([lat, lng]) used by the tracking routes to draw
@@ -121,7 +178,7 @@ export function createDevShipment(data) {
     createdAt: data.createdAt || new Date(),
     updatedAt: data.updatedAt || new Date(),
     toJSON() {
-      return { ...this, id: this.id || this._id.toString() };
+      return { ...this, id: this.id || this._id.toString(), shipmentId: this.trackingNumber || this.id };
     },
   };
 

@@ -1,7 +1,3 @@
-import PerishableTransitClock from "../components/PerishableTransitClock.jsx";
-import MilkRunPoolingEngine from "../components/MilkRunPoolingEngine.jsx";
-import BackhaulMatchingEngine from "../components/BackhaulMatchingEngine.jsx";
-import LogisticsFareCalculator from "../components/LogisticsFareCalculator.jsx";
 import WholesalerReputationEngine from "../components/WholesalerReputationEngine.jsx";
 import FairPriceAuditor from "../components/FairPriceAuditor.jsx";
 import { useEffect, useState, useCallback, useRef } from "react";
@@ -10,6 +6,9 @@ import { useLanguage } from "../context/LanguageContext.jsx";
 import { useAuth } from "../context/AuthContext.jsx";
 import { getToken } from "../api/auth.js";
 import RazorpayPaymentModal from "../components/RazorpayPaymentModal.jsx";
+import InspectionBookingModal from "../components/InspectionBookingModal.jsx";
+import InspectionBookingsView from "../components/InspectionBookingsView.jsx";
+import PaymentAccountsManager from "../components/PaymentAccountsManager.jsx";
 
 const MODES = {
   CONSUMER: {
@@ -61,14 +60,24 @@ const RETAILER_FEATURE_DEFS = [
     icon: "\u2B50",
   },
   {
-    id: "payments",
+id: "payments",
     titleKey: "featRetPaymentsTitle",
     titleFallback: "Orders & Payments",
     descKey: "featRetPaymentsDesc",
     descFallback: "Direct sourcing marketplace orders and instant Razorpay checkout.",
     tagKey: "featRetPaymentsTag",
     tagFallback: "Instant Settlement",
-    icon: "💳",
+    icon: "\uD83D\uDCB3",
+  },
+  {
+    id: "inspections",
+    titleKey: "featRetInspectionTitle",
+    titleFallback: "Live Crop Inspection",
+    descKey: "featRetInspectionDesc",
+    descFallback: "Book a live video/audio inspection slot on produce listings before placing a bulk order.",
+    tagKey: "featRetInspectionTag",
+    tagFallback: "Live Video Calls",
+    icon: "🎥",
   },
 ];
 
@@ -103,7 +112,7 @@ function effectivePrice(listing, mode) {
   return mode === "KIRANA" ? Math.round(base * 0.95 * 100) / 100 : base;
 }
 
-function ProductCard({ listing, mode, onAddToCart, t }) {
+function ProductCard({ listing, mode, onAddToCart, onBookInspection, t }) {
   const cfg = MODES[mode];
   const [qty, setQty] = useState(String(cfg.defaultQty));
   const [err, setErr] = useState("");
@@ -151,6 +160,16 @@ function ProductCard({ listing, mode, onAddToCart, t }) {
       <button id={`add-to-cart-${id}`} type="button" className={`dm-add-btn ${cfg.btnClass}`} onClick={handleAdd}>
         + {t("rdAddToCart")}
       </button>
+      {onBookInspection && (
+        <button
+          type="button"
+          className="btn btn-outline btn-sm"
+          style={{ width: "100%", marginTop: 6, fontSize: 12, padding: "7px 10px", border: "1.5px solid #16a34a", color: "#166534", fontWeight: 700, borderRadius: 8 }}
+          onClick={() => onBookInspection(listing)}
+        >
+          🎥 {t("inspBookInspectionShort")}
+        </button>
+      )}
     </div>
   );
 }
@@ -371,6 +390,10 @@ export default function RetailerDashboard() {
   const [paymentModalOpen, setPaymentModalOpen] = useState(false);
   const [activePaymentDetails, setActivePaymentDetails] = useState(null);
 
+  // Live Inspection State
+  const [inspectionModalItem, setInspectionModalItem] = useState(null);
+  const [inspectionMsg, setInspectionMsg] = useState("");
+
   // Group Buying State
   const [groupOrders, setGroupOrders] = useState([]);
   const [groupsLoading, setGroupsLoading] = useState(false);
@@ -420,15 +443,15 @@ export default function RetailerDashboard() {
     return () => { cancelled = true; };
   }, [logout, navigate]);
 
-  const loadListings = useCallback(async (cropFilter = "") => {
+  const loadListings = useCallback(async (cropFilter = "", currentMode = mode) => {
     setListingsLoading(true); setListingsError("");
-    const params = { radiusKm: 200, sort: "distance" };
+    const params = { radiusKm: 200, sort: "distance", mode: currentMode, sourcingMode: currentMode };
     if (cropFilter.trim()) params.crop = cropFilter.trim();
     const res = await fetchListings(params);
     setListingsLoading(false);
     if (res.ok) { setListings(res.data.listings || []); }
     else { setListings([]); setListingsError("Could not load produce listings."); }
-  }, []);
+  }, [mode]);
 
   const loadOrders = useCallback(async () => {
     setOrdersLoading(true);
@@ -446,7 +469,7 @@ export default function RetailerDashboard() {
 
   useEffect(() => {
     if (!verifying && getToken()) {
-      loadListings();
+      loadListings(search, mode);
       loadOrders();
       loadGroupOrders(mode);
     }
@@ -454,9 +477,9 @@ export default function RetailerDashboard() {
 
   useEffect(() => {
     clearTimeout(searchTimerRef.current);
-    searchTimerRef.current = setTimeout(() => { if (!verifying && getToken()) loadListings(search); }, 400);
+    searchTimerRef.current = setTimeout(() => { if (!verifying && getToken()) loadListings(search, mode); }, 400);
     return () => clearTimeout(searchTimerRef.current);
-  }, [search, verifying, loadListings]);
+  }, [search, verifying, mode, loadListings]);
 
   // Sync mode defaults to creation form
   const handleModeChange = (newMode) => {
@@ -465,6 +488,7 @@ export default function RetailerDashboard() {
     const cfg = MODES[newMode];
     setFormTargetQty(cfg.defaultTarget);
     setFormInitQty(cfg.defaultQty);
+    loadListings(search, newMode);
     loadGroupOrders(newMode);
   };
 
@@ -718,10 +742,33 @@ export default function RetailerDashboard() {
                   )}
                   <div className="dm-product-grid">
                     {listings.map((listing) => (
-                      <ProductCard key={listing.id || listing._id} listing={listing} mode={mode} onAddToCart={handleAddToCart} t={t} />
+                      <ProductCard key={listing.id || listing._id} listing={listing} mode={mode} onAddToCart={handleAddToCart} onBookInspection={setInspectionModalItem} t={t} />
                     ))}
                   </div>
                 </section>
+
+                {/* Inspection bookings shortcut + modal */}
+                {inspectionMsg && (
+                  <div className="form-ok" style={{ margin: "14px 0", padding: "12px 14px", borderRadius: 10, background: "#dcfce7", color: "#166534", fontWeight: 600, display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
+                    <span>🎥 {inspectionMsg}</span>
+                    <Link to="/retailer/inspections" className="btn btn-primary btn-sm" style={{ textDecoration: "none", whiteSpace: "nowrap" }}>
+                      {t("inspBackToBookings")}
+                    </Link>
+                  </div>
+                )}
+                {inspectionModalItem && (
+                  <InspectionBookingModal
+                    item={inspectionModalItem}
+                    buyerRole="retailer"
+                    onClose={() => { setInspectionModalItem(null); setInspectionMsg(""); }}
+                    onBooked={(booking) => {
+                      setInspectionModalItem(null);
+                      setInspectionMsg(
+                        `Inspection for "${booking.cropName}" booked for ${new Date(booking.bookingDate).toLocaleDateString("en-IN")}. Waiting for farmer confirmation.`
+                      );
+                    }}
+                  />
+                )}
 
                 {/* Cart & Checkout */}
                 <section className="dash-section">
@@ -900,18 +947,28 @@ export default function RetailerDashboard() {
               <WholesalerReputationEngine orders={orders} />
             )}
 
+            {/* ──── Live Inspection Bookings ──── */}
+            {selectedFeature === "inspections" && (
+              <div id="retailer-inspections-view">
+                <InspectionBookingsView side="buyer" />
+              </div>
+            )}
+
             {/* ──── Dedicated Orders & Payments View ──── */}
             {selectedFeature === "payments" && (
-              <section className="dash-section" id="retailer-payments-view">
-                <div className="dash-section-head">
-                  <span className="dash-section-icon" aria-hidden="true">💳</span>
-                  <div>
-                    <h2>Orders &amp; Payment Settlements</h2>
-                    <p className="dash-row-sub" style={{ marginTop: "2px" }}>
-                      Direct marketplace order history and instant Razorpay checkout status.
-                    </p>
+              <div style={{ display: "flex", flexDirection: "column", gap: "20px" }}>
+                <PaymentAccountsManager userRole="retailer" />
+
+                <section className="dash-section" id="retailer-payments-view">
+                  <div className="dash-section-head">
+                    <span className="dash-section-icon" aria-hidden="true">💳</span>
+                    <div>
+                      <h2>Orders &amp; Payment Settlements</h2>
+                      <p className="dash-row-sub" style={{ marginTop: "2px" }}>
+                        Direct marketplace order history and instant Razorpay checkout status.
+                      </p>
+                    </div>
                   </div>
-                </div>
 
                 <div style={{ background: "linear-gradient(135deg, #f0fdf4 0%, #ecfdf5 100%)", border: "1px solid #a7f3d0", borderRadius: 12, padding: "16px 20px", marginBottom: 20 }}>
                   <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 10 }}>
@@ -982,6 +1039,7 @@ export default function RetailerDashboard() {
                   })}
                 </div>
               </section>
+            </div>
             )}
           </div>
 

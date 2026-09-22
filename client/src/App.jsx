@@ -9,6 +9,8 @@ import FarmerLoginPage from "./pages/FarmerLoginPage.jsx";
 import FarmerDashboard from "./pages/FarmerDashboard.jsx";
 import FarmerProduceManager from "./components/FarmerProduceManager.jsx";
 import AiQualityInspectorPage from "./pages/AiQualityInspectorPage.jsx";
+import InspectionBookingsView from "./components/InspectionBookingsView.jsx";
+import LiveInspectionCall from "./components/LiveInspectionCall.jsx";
 
 import MandiForecast from "./components/MandiForecast.jsx";
 import BuyerRegisterPage from "./pages/BuyerRegisterPage.jsx";
@@ -45,11 +47,33 @@ function ProtectedRole({ role, children }) {
 /**
  * Top-level app with all routes.
  */
+import { useEffect } from "react";
 import { LocationProvider } from "./context/LocationContext.jsx";
 import { VoiceActionProvider } from "./context/VoiceActionContext.jsx";
 import VoiceAssistant from "./components/VoiceAssistant.jsx";
+import HelpFloatingButton from "./components/HelpFloatingButton.jsx";
+import GlobalNotificationVoiceAnnouncer from "./components/GlobalNotificationVoiceAnnouncer.jsx";
+import { unlockSpeechSynthesis } from "./utils/voiceSynthesis.js";
 
 export default function App() {
+  useEffect(() => {
+    function handleFirstInteraction() {
+      unlockSpeechSynthesis();
+      window.removeEventListener("pointerdown", handleFirstInteraction);
+      window.removeEventListener("keydown", handleFirstInteraction);
+      window.removeEventListener("touchstart", handleFirstInteraction);
+    }
+    window.addEventListener("pointerdown", handleFirstInteraction, { passive: true });
+    window.addEventListener("keydown", handleFirstInteraction, { passive: true });
+    window.addEventListener("touchstart", handleFirstInteraction, { passive: true });
+
+    return () => {
+      window.removeEventListener("pointerdown", handleFirstInteraction);
+      window.removeEventListener("keydown", handleFirstInteraction);
+      window.removeEventListener("touchstart", handleFirstInteraction);
+    };
+  }, []);
+
   return (
     <VoiceActionProvider>
       <LocationProvider>
@@ -78,6 +102,10 @@ export default function App() {
             <Route path="/farmer/dashboard" element={<FarmerDashboard />} />
             <Route path="/farmer/crops" element={<FarmerProduceManager />} />
             <Route path="/farmer/ai-grading" element={<AiQualityInspectorPage />} />
+            <Route path="/farmer/inspections" element={<InspectionBookingsView side="farmer" />} />
+            <Route path="/buyer/inspections" element={<InspectionBookingsView side="buyer" />} />
+            <Route path="/retailer/inspections" element={<InspectionBookingsView side="buyer" />} />
+            <Route path="/inspection/call/:id" element={<LiveInspectionCall />} />
 
             <Route path="/farmer/mandi-forecast" element={<MandiForecast />} />
             <Route path="/buyer/dashboard" element={<BuyerDashboard />} />
@@ -88,6 +116,8 @@ export default function App() {
             <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>
         </main>
+        <HelpFloatingButton />
+        <GlobalNotificationVoiceAnnouncer />
         <VoiceAssistant floating={true} />
       </LocationProvider>
     </VoiceActionProvider>

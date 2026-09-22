@@ -4,6 +4,14 @@ import { PORT } from "./config/env.js";
 
 // Ensure Node.js fetch prioritizes IPv4 to avoid IPv6 hang/timeouts on external APIs
 dns.setDefaultResultOrder("ipv4first");
+
+process.on("unhandledRejection", (reason, promise) => {
+  console.warn("⚠️ Unhandled Rejection at:", promise, "reason:", reason);
+});
+
+process.on("uncaughtException", (err) => {
+  console.warn("⚠️ Uncaught Exception:", err.message);
+});
 import { connectDB, getDBStatus } from "./config/db.js";
 import {
   loadDevUsersFromDisk,
@@ -19,6 +27,10 @@ import {
   loadDevPaymentsFromDisk,
   setDevPaymentPersistence,
 } from "./models/DevPaymentStore.js";
+import {
+  loadDevExpensesFromDisk,
+  setDevExpensePersistence,
+} from "./models/DevFarmExpenseStore.js";
 
 async function start() {
   // Persist the offline fallback user store so accounts survive restarts while
@@ -41,6 +53,10 @@ async function start() {
   // Persist produce listings
   setDevProducePersistence({ enabled: true });
   loadDevProduceFromDisk();
+
+  // Persist farm expenses & break-even data
+  setDevExpensePersistence({ enabled: true });
+  loadDevExpensesFromDisk();
 
   // Attempt the database connection, but log and continue so the API
   // health endpoint stays available even if the DB is unreachable.

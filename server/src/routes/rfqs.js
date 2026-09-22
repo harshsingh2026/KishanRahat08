@@ -17,6 +17,7 @@ import {
   createDevOffer,
   updateDevOfferStatus,
 } from "../models/DevRfqStore.js";
+import { dispatchNotification } from "../services/notificationService.js";
 
 const router = Router();
 
@@ -110,10 +111,27 @@ router.post("/", authorize("wholesaler"), async (req, res) => {
     if (!isNaN(rd.getTime())) rfqData.requiredDate = rd;
   }
 
+  let createdRfq = null;
+  const fiveSecsAgo = new Date(Date.now() - 5000);
+
+  // Deduplication check: prevent rapid double-clicks on RFQ broadcast
   if (mongoose.connection.readyState === 1) {
     try {
-      const rfq = await Rfq.create(rfqData);
-      return res.status(201).json({ success: true, rfq });
+      const existingRfq = await Rfq.findOne({
+        buyerId: req.user._id,
+        cropName: body.cropName.trim(),
+        targetQuantity: body.targetQuantity,
+        unit: body.unit,
+        maxPricePerUnit: body.maxPricePerUnit,
+        status: "open",
+        createdAt: { $gte: fiveSecsAgo },
+      }).sort({ createdAt: -1 });
+
+      if (existingRfq) {
+        createdRfq = existingRfq;
+      } else {
+        createdRfq = await Rfq.create(rfqData);
+      }
     } catch (err) {
       console.error("Create RFQ error:", err.message);
       return res.status(500).json({
@@ -121,10 +139,45 @@ router.post("/", authorize("wholesaler"), async (req, res) => {
         message: "Could not broadcast RFQ. Please try again later.",
       });
     }
+  } else {
+    const recentDev = listDevRfqsByBuyer(req.user._id).find(
+      (r) =>
+        r.status === "open" &&
+        String(r.cropName || "").trim().toLowerCase() === body.cropName.trim().toLowerCase() &&
+        Number(r.targetQuantity) === Number(body.targetQuantity) &&
+        r.unit === body.unit &&
+        Number(r.maxPricePerUnit) === Number(body.maxPricePerUnit) &&
+        new Date(r.createdAt || Date.now()) >= fiveSecsAgo
+    );
+    if (recentDev) createdRfq = recentDev;
   }
 
-  const devRfq = createDevRfq({ ...rfqData, buyerMobile: req.user.mobile });
-  return res.status(201).json({ success: true, rfq: devRfq });
+  if (!createdRfq) {
+    createdRfq = createDevRfq({ ...rfqData, buyerMobile: req.user.mobile });
+  }
+
+  const rId = String(createdRfq._id || createdRfq.id);
+  const bId = String(createdRfq.buyerId || req.user._id);
+  const responseRfq = {
+    ...(createdRfq.toJSON ? createdRfq.toJSON() : createdRfq),
+    id: rId,
+    _id: rId,
+    rfqId: rId,
+    wholesalerId: bId,
+    userId: bId,
+    crop: createdRfq.cropName,
+    cropName: createdRfq.cropName,
+    quantity: createdRfq.targetQuantity,
+    targetQuantity: createdRfq.targetQuantity,
+    targetPrice: createdRfq.maxPricePerUnit,
+    maxPricePerUnit: createdRfq.maxPricePerUnit,
+    quality: createdRfq.qualityGrades,
+    qualityGrades: createdRfq.qualityGrades,
+    location: createdRfq.locationLabel || "",
+    status: createdRfq.status || "open",
+  };
+
+  return res.status(201).json({ success: true, rfq: responseRfq });
 });
 
 // GET /api/rfqs
@@ -135,17 +188,45 @@ router.get("/", authorize("wholesaler"), async (req, res) => {
   if (status && ["open", "matched", "in_contract", "closed", "cancelled"].includes(status)) {
     filter.status = status;
   }
+  let rfqs = [];
   if (mongoose.connection.readyState === 1) {
     try {
-      const rfqs = await Rfq.find(filter).sort({ createdAt: -1 });
-      if (rfqs.length > 0) return res.json({ success: true, count: rfqs.length, rfqs });
+      rfqs = await Rfq.find(filter).sort({ createdAt: -1 });
     } catch (err) {
       console.error("List RFQ error:", err.message);
     }
   }
-  let devRfqs = listDevRfqsByBuyer(req.user._id);
-  if (filter.status) devRfqs = devRfqs.filter((r) => r.status === filter.status);
-  return res.json({ success: true, count: devRfqs.length, rfqs: devRfqs });
+  if (!rfqs || rfqs.length === 0) {
+    let devRfqs = listDevRfqsByBuyer(req.user._id);
+    if (filter.status) devRfqs = devRfqs.filter((r) => r.status === filter.status);
+    rfqs = devRfqs;
+  }
+
+  const formatted = (rfqs || []).map((r) => {
+    const obj = r.toJSON ? r.toJSON() : { ...r };
+    const rId = String(r._id || r.id);
+    const bId = String(r.buyerId || req.user._id);
+    return {
+      ...obj,
+      id: rId,
+      _id: rId,
+      rfqId: rId,
+      wholesalerId: bId,
+      userId: bId,
+      crop: r.cropName,
+      cropName: r.cropName,
+      quantity: r.targetQuantity,
+      targetQuantity: r.targetQuantity,
+      targetPrice: r.maxPricePerUnit,
+      maxPricePerUnit: r.maxPricePerUnit,
+      quality: r.qualityGrades,
+      qualityGrades: r.qualityGrades,
+      location: r.locationLabel || "",
+      status: r.status || "open",
+    };
+  });
+
+  return res.json({ success: true, count: formatted.length, rfqs: formatted });
 });
 
 // GET /api/rfqs/slabs
@@ -167,21 +248,47 @@ router.get("/slabs", (req, res) => {
 // GET /api/rfqs/offers/mine
 // Farmer lists all offers they have submitted.
 router.get("/offers/mine", authorize("farmer"), async (req, res) => {
+  let offers = [];
   if (mongoose.connection.readyState === 1) {
     try {
-      const offers = await RfqOffer.find({ farmerId: req.user._id })
+      offers = await RfqOffer.find({ farmerId: req.user._id })
         .sort({ createdAt: -1 })
         .populate("rfqId", "rfqNumber cropName targetQuantity unit maxPricePerUnit status")
         .populate("wholesalerId", "name mobile location");
-
-      if (offers.length > 0) return res.json({ success: true, count: offers.length, offers });
     } catch (err) {
       console.error("List my offers error:", err.message);
     }
   }
 
-  const offers = listDevOffersByFarmer(req.user._id);
-  return res.json({ success: true, count: offers.length, offers });
+  if (!offers || offers.length === 0) {
+    offers = listDevOffersByFarmer(req.user._id);
+  }
+
+  const formatted = (offers || []).map((o) => {
+    const obj = o.toJSON ? o.toJSON() : { ...o };
+    const oId = String(o._id || o.id);
+    const fId = String(o.farmerId?._id || o.farmerId || req.user._id);
+    const wId = String(o.wholesalerId?._id || o.wholesalerId || "");
+    const rId = String(o.rfqId?._id || o.rfqId || "");
+    return {
+      ...obj,
+      id: oId,
+      _id: oId,
+      offerId: oId,
+      rfqId: rId,
+      farmerId: fId,
+      wholesalerId: wId,
+      userId: fId,
+      crop: o.crop || obj.crop,
+      price: o.offeredPricePerUnit ?? o.offeredPrice,
+      offeredPrice: o.offeredPricePerUnit ?? o.offeredPrice,
+      quantity: o.offeredQuantity,
+      offeredQuantity: o.offeredQuantity,
+      status: o.status || "pending",
+    };
+  });
+
+  return res.json({ success: true, count: formatted.length, offers: formatted });
 });
 
 // GET /api/rfqs/nearby
@@ -212,6 +319,7 @@ router.get("/nearby", authorize("farmer"), async (req, res) => {
     ? req.query.crop.trim()
     : "";
 
+  let rfqs = [];
   if (mongoose.connection.readyState === 1) {
     try {
       const radiusRadians = radiusKm / 6378.1;
@@ -225,38 +333,65 @@ router.get("/nearby", authorize("farmer"), async (req, res) => {
       };
       if (crop) filter.cropName = { $regex: crop, $options: "i" };
 
-      const rfqs = await Rfq.find(filter)
+      rfqs = await Rfq.find(filter)
         .sort({ createdAt: -1 })
         .limit(50)
         .select("-__v");
 
-      // Compute approximate distance for each
-      const results = rfqs.map((rfq) => {
-        const rlng = rfq.location?.coordinates?.[0] || 0;
-        const rlat = rfq.location?.coordinates?.[1] || 0;
-        const dlng = ((rlng - lng) * Math.PI) / 180;
-        const dlat = ((rlat - lat) * Math.PI) / 180;
-        const a =
-          Math.sin(dlat / 2) ** 2 +
-          Math.cos((lat * Math.PI) / 180) *
-            Math.cos((rlat * Math.PI) / 180) *
-            Math.sin(dlng / 2) ** 2;
-        const dist = 2 * 6378.1 * Math.asin(Math.sqrt(a));
-        const obj = rfq.toJSON();
-        obj.distanceKm = Math.round(dist * 10) / 10;
-        obj.remainingQuantity = Math.max(0, Number(rfq.targetQuantity) - Number(rfq.committedQuantity || 0));
-        return obj;
-      });
-
-      results.sort((a, b) => a.distanceKm - b.distanceKm);
-      if (results.length > 0) return res.json({ success: true, count: results.length, rfqs: results });
+      // Fallback without strict geo boundary if empty
+      if (!rfqs || rfqs.length === 0) {
+        const fallbackFilter = { status: "open" };
+        if (crop) fallbackFilter.cropName = { $regex: crop, $options: "i" };
+        rfqs = await Rfq.find(fallbackFilter).sort({ createdAt: -1 }).limit(50);
+      }
     } catch (err) {
       console.error("Nearby RFQ error:", err.message);
     }
   }
 
-  const devRfqs = searchDevNearbyRfqs({ lng, lat, radiusKm, crop });
-  return res.json({ success: true, count: devRfqs.length, rfqs: devRfqs });
+  if (!rfqs || rfqs.length === 0) {
+    rfqs = searchDevNearbyRfqs({ lng, lat, radiusKm, crop });
+  }
+
+  const results = (rfqs || []).map((rfq) => {
+    const rlng = rfq.location?.coordinates?.[0] || 0;
+    const rlat = rfq.location?.coordinates?.[1] || 0;
+    const dlng = ((rlng - lng) * Math.PI) / 180;
+    const dlat = ((rlat - lat) * Math.PI) / 180;
+    const a =
+      Math.sin(dlat / 2) ** 2 +
+      Math.cos((lat * Math.PI) / 180) *
+        Math.cos((rlat * Math.PI) / 180) *
+        Math.sin(dlng / 2) ** 2;
+    const dist = 2 * 6378.1 * Math.asin(Math.sqrt(a));
+    const obj = rfq.toJSON ? rfq.toJSON() : { ...rfq };
+    const rId = String(rfq._id || rfq.id);
+    const bId = String(rfq.buyerId || "");
+    return {
+      ...obj,
+      id: rId,
+      _id: rId,
+      rfqId: rId,
+      wholesalerId: bId,
+      userId: bId,
+      crop: rfq.cropName,
+      cropName: rfq.cropName,
+      quantity: rfq.targetQuantity,
+      targetQuantity: rfq.targetQuantity,
+      targetPrice: rfq.maxPricePerUnit,
+      maxPricePerUnit: rfq.maxPricePerUnit,
+      quality: rfq.qualityGrades,
+      qualityGrades: rfq.qualityGrades,
+      location: rfq.locationLabel || "",
+      locationLabel: rfq.locationLabel || "",
+      status: rfq.status || "open",
+      distanceKm: Math.round(dist * 10) / 10,
+      remainingQuantity: Math.max(0, Number(rfq.targetQuantity) - Number(rfq.committedQuantity || 0)),
+    };
+  });
+
+  results.sort((a, b) => a.distanceKm - b.distanceKm);
+  return res.json({ success: true, count: results.length, rfqs: results });
 });
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -270,6 +405,7 @@ router.get("/:rfqId/offers", authorize("wholesaler"), async (req, res) => {
   if (!mongoose.Types.ObjectId.isValid(rfqId)) {
     return res.status(400).json({ error: "validation", message: "Invalid RFQ ID." });
   }
+  let offers = [];
   if (mongoose.connection.readyState === 1) {
     try {
       const rfq = await Rfq.findById(rfqId);
@@ -279,23 +415,51 @@ router.get("/:rfqId/offers", authorize("wholesaler"), async (req, res) => {
       if (rfq.buyerId.toString() !== req.user._id.toString()) {
         return res.status(403).json({ error: "forbidden", message: "You can only view offers on your own RFQs." });
       }
-      const offers = await RfqOffer.find({ rfqId })
+      offers = await RfqOffer.find({ rfqId })
         .sort({ createdAt: -1 })
         .populate("farmerId", "name mobile location preferredLanguage");
-
-      return res.json({ success: true, count: offers.length, offers });
     } catch (err) {
       console.error("List RFQ offers error:", err.message);
     }
   }
 
-  const rfq = findDevRfqById(rfqId);
-  if (!rfq) return res.status(404).json({ error: "not_found", message: "RFQ not found." });
-  if (getDevRfqBuyerId(rfq) !== String(req.user._id)) {
-    return res.status(403).json({ error: "forbidden", message: "You can only view offers on your own RFQs." });
+  if (!offers || offers.length === 0) {
+    const rfq = findDevRfqById(rfqId);
+    if (!rfq) return res.status(404).json({ error: "not_found", message: "RFQ not found." });
+    if (getDevRfqBuyerId(rfq) !== String(req.user._id)) {
+      return res.status(403).json({ error: "forbidden", message: "You can only view offers on your own RFQs." });
+    }
+    offers = listDevOffersByRfq(rfqId);
   }
-  const offers = listDevOffersByRfq(rfqId);
-  return res.json({ success: true, count: offers.length, offers });
+
+  const formatted = (offers || []).map((o) => {
+    const obj = o.toJSON ? o.toJSON() : { ...o };
+    const oId = String(o._id || o.id);
+    const fId = String(o.farmerId?._id || o.farmerId || "");
+    const wId = String(o.wholesalerId?._id || o.wholesalerId || req.user._id);
+    const rId = String(o.rfqId?._id || o.rfqId || rfqId);
+    return {
+      ...obj,
+      id: oId,
+      _id: oId,
+      offerId: oId,
+      rfqId: rId,
+      farmerId: fId,
+      wholesalerId: wId,
+      userId: fId,
+      crop: o.crop || obj.crop,
+      price: o.offeredPricePerUnit ?? o.offeredPrice,
+      offeredPrice: o.offeredPricePerUnit ?? o.offeredPrice,
+      quantity: o.offeredQuantity,
+      offeredQuantity: o.offeredQuantity,
+      status: o.status || "pending",
+      farmerName: o.farmerId?.name || "Farmer",
+      farmerMobile: o.farmerId?.mobile || "",
+      farmerLocation: o.farmerId?.location || "",
+    };
+  });
+
+  return res.json({ success: true, count: formatted.length, offers: formatted });
 });
 
 // PATCH /api/rfqs/:rfqId/offers/:offerId
@@ -320,12 +484,20 @@ router.patch("/:rfqId/offers/:offerId", authorize("wholesaler"), async (req, res
       if (!offer || offer.rfqId.toString() !== rfqId) {
         return res.status(404).json({ error: "not_found", message: "Offer not found." });
       }
+
+      // If already accepted and request is to accept, return existing contract without duplicating
+      if (offer.status === "accepted" && status === "accepted") {
+        let existingContract = await Contract.findOne({ rfqId: rfq._id, sellerId: offer.farmerId });
+        return res.json({ success: true, offer, rfq, contract: existingContract, isDuplicate: true });
+      }
+
+      const previousStatus = offer.status;
       offer.status = status;
       await offer.save();
 
       let contract = null;
-      if (status === "accepted") {
-        // Update RFQ committed quantity and match status
+      if (status === "accepted" && previousStatus !== "accepted") {
+        // Update RFQ committed quantity and match status atomically
         rfq.committedQuantity = (rfq.committedQuantity || 0) + Number(offer.offeredQuantity || 0);
         if (rfq.committedQuantity >= rfq.targetQuantity) {
           rfq.status = "matched";
@@ -363,6 +535,24 @@ router.patch("/:rfqId/offers/:offerId", authorize("wholesaler"), async (req, res
         }
       }
 
+      if (offer.farmerId) {
+        const isAccepted = status === "accepted";
+        dispatchNotification({
+          recipientUserId: String(offer.farmerId),
+          userRole: "farmer",
+          type: isAccepted ? "contract" : "rfq",
+          title: isAccepted ? "RFQ Offer Accepted" : "RFQ Offer Rejected",
+          message: isAccepted
+            ? `Wholesaler accepted your offer for ${offer.offeredQuantity} ${offer.unit || "kg"} ${rfq.cropName}. Forward contract created.`
+            : `Your offer for RFQ ${rfq.cropName} was not accepted by the buyer.`,
+          icon: isAccepted ? "📝" : "📋",
+          targetFeature: isAccepted ? "contracts" : "requirements",
+          referenceId: rfqId,
+          relatedOrderId: contract ? String(contract.contractNumber || contract._id) : "",
+          priority: isAccepted ? "high" : "normal",
+        }).catch(() => {});
+      }
+
       return res.json({ success: true, offer, rfq, contract });
     } catch (err) {
       console.error("Update offer error:", err.message);
@@ -381,6 +571,24 @@ router.patch("/:rfqId/offers/:offerId", authorize("wholesaler"), async (req, res
   }
   const updated = updateDevOfferStatus(offerId, status);
   if (!updated) return res.status(404).json({ error: "not_found", message: "Offer not found." });
+
+  if (target.farmerId) {
+    const isAccepted = status === "accepted";
+    dispatchNotification({
+      recipientUserId: String(target.farmerId),
+      userRole: "farmer",
+      type: isAccepted ? "contract" : "rfq",
+      title: isAccepted ? "RFQ Offer Accepted" : "RFQ Offer Rejected",
+      message: isAccepted
+        ? `Wholesaler accepted your offer for ${target.offeredQuantity} ${target.unit || "kg"} ${rfq.cropName}.`
+        : `Your offer for RFQ ${rfq.cropName} was not accepted by the buyer.`,
+      icon: isAccepted ? "📝" : "📋",
+      targetFeature: isAccepted ? "contracts" : "requirements",
+      referenceId: rfqId,
+      priority: isAccepted ? "high" : "normal",
+    }).catch(() => {});
+  }
+
   return res.json({ success: true, offer: updated.offer, rfq: updated.rfq, contract: null });
 });
 
@@ -469,6 +677,7 @@ router.post("/:rfqId/offers", authorize("farmer"), async (req, res) => {
   const messageText = body.message !== undefined ? body.message : (body.notes || "");
   const offerData = {
     rfqId: rfq ? rfq._id : devRfq.id,
+    farmerId: req.user._id,
     wholesalerId: rfq ? rfq.buyerId : getDevRfqBuyerId(devRfq),
     crop: sourceRfq.cropName,
     offeredPrice: price,
@@ -485,7 +694,7 @@ router.post("/:rfqId/offers", authorize("farmer"), async (req, res) => {
     if (!isNaN(dd.getTime())) offerData.deliveryDate = dd;
   }
 
-  if (!devRfq) {
+  if (mongoose.connection.readyState === 1 && rfq) {
     try {
       const offer = await RfqOffer.create(offerData);
       return res.status(201).json({ success: true, offer });

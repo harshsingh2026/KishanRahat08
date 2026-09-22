@@ -107,6 +107,32 @@ export function AuthProvider({ children }) {
     storeUser(null);
   }, []);
 
+  const updateUser = useCallback((updatedUser) => {
+    if (updatedUser) {
+      setUser(updatedUser);
+      storeUser(updatedUser);
+    }
+  }, []);
+
+  const refreshUser = useCallback(async () => {
+    const token = getToken();
+    if (!token) return null;
+    try {
+      const res = await fetch("/api/auth/me", {
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      if (res.ok) {
+        const data = await res.json();
+        if (data.user) {
+          setUser(data.user);
+          storeUser(data.user);
+          return data.user;
+        }
+      }
+    } catch (_) {}
+    return null;
+  }, []);
+
   const value = {
     user,
     isAuthenticated: Boolean(user),
@@ -114,6 +140,8 @@ export function AuthProvider({ children }) {
     login,
     register,
     logout,
+    updateUser,
+    refreshUser,
   };
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

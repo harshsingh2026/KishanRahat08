@@ -26,9 +26,19 @@ const router = Router();
  * navigation trip → shipment → order/contract → (user profile where available).
  */
 function extractTrackingCoordinates(navTrip, shipment, doc) {
-  const vehicleCoords = toLatLng(navTrip?.currentLocation?.coordinates) || toLatLng(navTrip?.currentLocation) || toLatLng(shipment?.currentLocation);
-  const pickupCoords = toLatLng(navTrip?.pickupCoordinates) || toLatLng(shipment?.pickupCoordinates) || toLatLng(doc?.pickupCoordinates);
-  const dropoffCoords = toLatLng(navTrip?.dropoffCoordinates) || toLatLng(shipment?.deliveryCoordinates) || toLatLng(doc?.deliveryCoordinates);
+  const vehicleCoords =
+    toLatLng(navTrip?.currentLocation?.coordinates) ||
+    toLatLng(navTrip?.currentLocation) ||
+    toLatLng(shipment?.currentLocation) ||
+    toLatLng(doc?.logisticsBooking?.currentLocation);
+  const pickupCoords =
+    toLatLng(navTrip?.pickupCoordinates) ||
+    toLatLng(shipment?.pickupCoordinates) ||
+    toLatLng(doc?.pickupCoordinates);
+  const dropoffCoords =
+    toLatLng(navTrip?.dropoffCoordinates) ||
+    toLatLng(shipment?.deliveryCoordinates) ||
+    toLatLng(doc?.deliveryCoordinates);
   return {
     currentCoordinates: vehicleCoords,
     pickupCoordinates: pickupCoords,
@@ -165,6 +175,36 @@ function deriveDisplayStatus(contract, shipment, navTrip) {
 }
 
 /**
+ * GET /api/tracking/current
+ * Returns the authenticated user's most recent active driver GPS location.
+ * Returns 503 if no active trip found instead of mock coordinates.
+ */
+router.get("/current", authenticate, async (req, res) => {
+  if (mongoose.connection.readyState !== 1) {
+    return res.status(503).json({ error: "db_unavailable", message: "Tracking service unavailable." });
+  }
+
+  try {
+    const userId = String(req.user._id || req.user.id);
+    const trip = await NavigationTrip.findOne({
+      driverId: userId,
+      status: { $in: ["navigating_to_pickup", "at_pickup", "pickup_verified", "navigating_to_dropoff", "at_dropoff"] },
+    })
+      .sort({ createdAt: -1 })
+      .lean();
+
+    if (!trip || !trip.currentLocation?.coordinates) {
+      return res.status(404).json({ error: "not_found", message: "No active GPS trip found." });
+    }
+    const [lat, lng] = trip.currentLocation.coordinates;
+    return res.json({ success: true, location: { latitude: lat, longitude: lng } });
+  } catch (err) {
+    console.error("Current GPS error:", err.message);
+    return res.status(500).json({ error: "server_error", message: "Could not fetch location." });
+  }
+});
+
+/**
  * GET /api/tracking/:orderId
  * orderId can be a Contract contractNumber (FC-...) or MongoDB _id.
  * Returns real-time tracking data from Shipment + NavigationTrip + User.
@@ -179,9 +219,26 @@ router.get("/:orderId", authenticate, async (req, res) => {
     let navTrip = null;
 
     if (mongoose.connection.readyState === 1) {
-      // Find contract or order (accessible by buyer, seller, or logistics driver)
-      const isLogistics = req.user.role === "logistics";
-      const userAccessQuery = isLogistics ? {} : { $or: [{ sellerId: req.user._id }, { buyerId: req.user._id }] };
+      const userRoles = req.user.roles || [req.user.role, req.user.primaryRole].filter(Boolean);
+      const isLogistics =
+        userRoles.includes("logistics") ||
+        userRoles.includes("admin") ||
+        req.user.role === "logistics" ||
+        req.user.primaryRole === "logistics" ||
+        req.user.role === "admin";
+      const uId = req.user._id || req.user.id;
+      const userAccessQuery = isLogistics
+        ? {}
+        : {
+            $or: [
+              { sellerId: uId },
+              { buyerId: uId },
+              { farmerId: uId },
+              { wholesalerId: uId },
+              { retailerId: uId },
+              { bulkBuyerId: uId },
+            ],
+          };
 
       if (mongoose.Types.ObjectId.isValid(orderId)) {
         doc = await Order.findOne({ _id: orderId, ...userAccessQuery }).lean();
@@ -195,6 +252,19 @@ router.get("/:orderId", authenticate, async (req, res) => {
         if (!doc) {
           doc = await Contract.findOne({ contractNumber: orderId.toUpperCase(), ...userAccessQuery }).lean();
           if (doc) isContract = true;
+        }
+      }
+
+      if (!doc && !isLogistics) {
+        let existingAny = null;
+        if (mongoose.Types.ObjectId.isValid(orderId)) {
+          existingAny = (await Order.findOne({ _id: orderId })) || (await Contract.findOne({ _id: orderId }));
+        }
+        if (!existingAny) {
+          existingAny = (await Order.findOne({ orderNumber: orderId.toUpperCase() })) || (await Contract.findOne({ contractNumber: orderId.toUpperCase() }));
+        }
+        if (existingAny) {
+          return res.status(403).json({ error: "forbidden", message: "You are not authorized to view tracking for this order." });
         }
       }
 
@@ -220,8 +290,9 @@ router.get("/:orderId", authenticate, async (req, res) => {
       const devOrder = findDevOrderById(orderId);
       if (devOrder) {
         const userId = String(req.user._id || req.user.id);
-        const isLogistics = req.user.role === "logistics";
-        const isParty = String(devOrder.sellerId) === userId || String(devOrder.buyerId) === userId;
+        const userRoles = req.user.roles || [req.user.role, req.user.primaryRole].filter(Boolean);
+        const isLogistics = userRoles.includes("logistics") || userRoles.includes("admin") || req.user.role === "logistics" || req.user.role === "admin";
+        const isParty = String(devOrder.sellerId) === userId || String(devOrder.buyerId) === userId || String(devOrder.farmerId) === userId;
         if (!isLogistics && !isParty) {
           return res.status(403).json({ error: "forbidden", message: "You are not authorized to view tracking for this order." });
         }
@@ -320,31 +391,6 @@ router.get("/:orderId", authenticate, async (req, res) => {
   } catch (err) {
     console.error("Tracking fetch error:", err.message);
     return res.status(500).json({ error: "server_error", message: "Could not fetch tracking data." });
-  }
-});
-
-/**
- * GET /api/tracking/current
- * Returns the authenticated user's most recent active driver GPS location.
- * Returns 503 if no active trip found instead of mock coordinates.
- */
-router.get("/current", authenticate, async (req, res) => {
-  if (mongoose.connection.readyState !== 1) {
-    return res.status(503).json({ error: "db_unavailable", message: "Tracking service unavailable." });
-  }
-
-  try {
-    const userId = String(req.user._id || req.user.id);
-    const trip = await NavigationTrip.findOne({ driverId: userId, status: { $in: ["navigating_to_pickup", "at_pickup", "pickup_verified", "navigating_to_dropoff", "at_dropoff"] } }).sort({ createdAt: -1 }).lean();
-
-    if (!trip || !trip.currentLocation?.coordinates) {
-      return res.status(404).json({ error: "not_found", message: "No active GPS trip found." });
-    }
-    const [lat, lng] = trip.currentLocation.coordinates;
-    return res.json({ success: true, location: { latitude: lat, longitude: lng } });
-  } catch (err) {
-    console.error("Current GPS error:", err.message);
-    return res.status(500).json({ error: "server_error", message: "Could not fetch location." });
   }
 });
 

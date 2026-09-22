@@ -9,12 +9,14 @@ import { getToken } from "./auth.js";
  *   POST /api/ai/mandi-forecast
  */
 
-function encodeFilters({ state, district, commodity, category } = {}) {
+function encodeFilters({ state, district, commodity, crop, category, lat, lng } = {}) {
   const params = new URLSearchParams();
   if (state && state !== "All States") params.set("state", state);
   if (district) params.set("district", district);
-  if (commodity) params.set("commodity", commodity);
+  if (commodity || crop) params.set("commodity", commodity || crop);
   if (category && category !== "All") params.set("category", category);
+  if (lat != null && !Number.isNaN(Number(lat))) params.set("lat", String(lat));
+  if (lng != null && !Number.isNaN(Number(lng))) params.set("lng", String(lng));
   const qs = params.toString();
   return qs ? `?${qs}` : "";
 }
@@ -60,8 +62,8 @@ async function request(path, options = {}) {
 /**
  * Fetch modal / min / max market rates for the given filters.
  */
-export async function fetchMarketRates({ state, district, commodity, category } = {}) {
-  return request(`/markets/rates${encodeFilters({ state, district, commodity, category })}`);
+export async function fetchMarketRates({ state, district, commodity, crop, category, lat, lng } = {}) {
+  return request(`/markets/rates${encodeFilters({ state, district, commodity, crop, category, lat, lng })}`);
 }
 
 /**

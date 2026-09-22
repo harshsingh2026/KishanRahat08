@@ -1,9 +1,11 @@
 import { Router } from "express";
 import mongoose from "mongoose";
 import Listing from "../models/Listing.js";
+import Produce from "../models/Produce.js";
 import { authenticate, authorize } from "../middleware/auth.js";
-import { searchDevListings, DEV_LISTINGS, createDevProduce } from "../models/DevProduceStore.js";
+import { searchDevListings, DEV_PRODUCE, DEV_LISTINGS, createDevProduce } from "../models/DevProduceStore.js";
 import { findDevUserById } from "../models/DevUserStore.js";
+import { convertToKg, convertUnit, getBuyerMode, matchesBuyerMode } from "../utils/units.js";
 
 const router = Router();
 
@@ -17,7 +19,7 @@ function parseFloatStrict(value) {
 }
 
 // GET /api/listings/search
-// Geospatial produce discovery with radius + quality + quantity-slab filters.
+// Geospatial produce discovery with radius + quality + quantity-slab + buyer mode filters.
 router.get("/search", authorize("wholesaler", "buyer", "retailer", "farmer", "logistics", "admin"), async (req, res) => {
   const lng = parseFloatStrict(req.query.lng) ?? 85.8245;
   const lat = parseFloatStrict(req.query.lat) ?? 20.2961;
@@ -27,6 +29,8 @@ router.get("/search", authorize("wholesaler", "buyer", "retailer", "farmer", "lo
   const crop = typeof req.query.crop === "string" && req.query.crop.trim()
     ? req.query.crop.trim()
     : "";
+
+  const requestedMode = req.query.mode || req.query.sourcingMode || req.query.buyerMode || "";
 
   const grades = []
     .concat(
@@ -48,106 +52,201 @@ router.get("/search", authorize("wholesaler", "buyer", "retailer", "farmer", "lo
   }
   if (crop) filters.cropName = { $regex: crop, $options: "i" };
 
-  let dbListings = [];
+  const itemMap = new Map();
+
   if (mongoose.connection.readyState === 1) {
     try {
-      const radiusRadians = radiusKm / 6378.1;
-      // Attempt geospatial query first
-      const geoFilters = {
-        ...filters,
-        location: {
-          $geoWithin: {
-            $centerSphere: [[lng, lat], radiusRadians],
-          },
-        },
-      };
-
-    let sort = { createdAt: -1 };
-    const sortBy = req.query.sort || "distance";
-    if (sortBy === "price_asc") sort = { price: 1 };
-    else if (sortBy === "price_desc") sort = { price: -1 };
-
-    dbListings = await Listing.find(geoFilters)
-      .populate("sellerId", "name mobile location wholesalerProfile role")
-      .sort(sort)
-      .limit(100);
-
-    // If no listings within strict radius, search without radius boundary
-    if (!dbListings || dbListings.length === 0) {
-      dbListings = await Listing.find(filters)
-        .populate("sellerId", "name mobile location wholesalerProfile role")
-        .sort(sort)
+      // 1. Fetch from Produce collection
+      const mongoProduces = await Produce.find(filters)
+        .populate("farmerId", "name mobile location role coordinates")
+        .sort({ createdAt: -1 })
         .limit(100);
-    }
-  } catch (err) {
-    console.error("Listings search DB error:", err.message);
-    try {
-      if (mongoose.connection.readyState === 1) {
-        dbListings = await Listing.find(filters)
-          .populate("sellerId", "name mobile location wholesalerProfile role")
-          .sort({ createdAt: -1 })
-          .limit(100);
+
+      for (const doc of mongoProduces) {
+        const pId = String(doc._id || doc.id);
+        const farmer = doc.farmerId && typeof doc.farmerId === "object" ? doc.farmerId : {};
+        const fId = String(farmer._id || doc.farmerId || "");
+        const price = Number(doc.expectedPrice ?? doc.price ?? 0);
+        const rawQty = Number(doc.quantity) || 0;
+        const rawUnit = doc.unit || "kg";
+        const availableKg = convertToKg(rawQty, rawUnit);
+        const buyerMode = getBuyerMode(rawQty, rawUnit);
+
+        itemMap.set(pId, {
+          id: pId,
+          _id: pId,
+          produceId: pId,
+          farmerId: fId,
+          sellerId: fId,
+          userId: fId,
+          cropName: doc.cropName || "Produce",
+          crop: doc.cropName || "Produce",
+          variety: doc.variety || "",
+          quantity: rawQty,
+          unit: rawUnit,
+          availableKg,
+          buyerMode,
+          price,
+          expectedPrice: price,
+          qualityGrade: doc.qualityGrade || "B",
+          quality: doc.qualityGrade || "B",
+          location: doc.location || farmer.location || "Nearby",
+          locationLabel: doc.location || farmer.location || "Nearby",
+          locationName: doc.location || farmer.location || "Nearby",
+          harvestDate: doc.harvestDate || null,
+          status: doc.status || "available",
+          availability: doc.status || "available",
+          images: Array.isArray(doc.images) ? doc.images : [],
+          media: Array.isArray(doc.images) ? doc.images : [],
+          coverImage: Array.isArray(doc.images) && doc.images[0] ? doc.images[0] : "",
+          videoUrl: doc.videoUrl || doc.cropVideoUrl || "",
+          cropVideoUrl: doc.cropVideoUrl || doc.videoUrl || "",
+          farmerName: farmer.name || "Verified Farmer",
+          sellerName: farmer.name || "Verified Farmer",
+          sellerMobile: farmer.mobile || "",
+          sellerRole: farmer.role || "farmer",
+          createdAt: doc.createdAt || new Date(),
+          updatedAt: doc.updatedAt || new Date(),
+          distanceKm: 15,
+        });
       }
-    } catch (_) {
-      dbListings = [];
+
+      // 2. Fetch from Listing collection
+      const mongoListings = await Listing.find(filters)
+        .populate("sellerId", "name mobile location wholesalerProfile role coordinates")
+        .sort({ createdAt: -1 })
+        .limit(100);
+
+      for (const doc of mongoListings) {
+        const lId = String(doc._id || doc.id);
+        const pId = doc.produceId ? String(doc.produceId) : lId;
+        const seller = doc.sellerId && typeof doc.sellerId === "object" ? doc.sellerId : {};
+        const sId = String(seller._id || doc.sellerId || doc.farmerId || "");
+        const price = Number(doc.price ?? doc.expectedPrice ?? 0);
+        const rawQty = Number(doc.quantity) || 0;
+        const rawUnit = doc.unit || "kg";
+        const availableKg = convertToKg(rawQty, rawUnit);
+        const buyerMode = getBuyerMode(rawQty, rawUnit);
+
+        const existing = itemMap.get(pId);
+        if (!existing) {
+          itemMap.set(pId, {
+            id: lId,
+            _id: lId,
+            listingId: lId,
+            produceId: pId,
+            farmerId: sId,
+            sellerId: sId,
+            userId: sId,
+            cropName: doc.cropName || "Produce",
+            crop: doc.cropName || "Produce",
+            variety: doc.variety || "",
+            quantity: rawQty,
+            unit: rawUnit,
+            availableKg,
+            buyerMode,
+            price,
+            expectedPrice: price,
+            qualityGrade: doc.qualityGrade || "B",
+            quality: doc.qualityGrade || "B",
+            location: doc.locationLabel || seller.location || "Nearby",
+            locationLabel: doc.locationLabel || seller.location || "Nearby",
+            locationName: doc.locationLabel || seller.location || "Nearby",
+            harvestDate: doc.harvestDate || null,
+            status: doc.status || "available",
+            availability: doc.status || "available",
+            images: Array.isArray(doc.media) ? doc.media : Array.isArray(doc.images) ? doc.images : [],
+            media: Array.isArray(doc.media) ? doc.media : Array.isArray(doc.images) ? doc.images : [],
+            coverImage: doc.coverImage || (Array.isArray(doc.media) && doc.media[0]) || "",
+            videoUrl: doc.videoUrl || doc.cropVideoUrl || "",
+            cropVideoUrl: doc.cropVideoUrl || doc.videoUrl || "",
+            farmerName: seller.name || seller.wholesalerProfile?.businessName || (seller.role === "wholesaler" ? "Verified Wholesaler" : "Verified Farmer"),
+            sellerName: seller.name || seller.wholesalerProfile?.businessName || (seller.role === "wholesaler" ? "Verified Wholesaler" : "Verified Farmer"),
+            sellerMobile: seller.mobile || "",
+            sellerRole: seller.role || "farmer",
+            createdAt: doc.createdAt || new Date(),
+            updatedAt: doc.updatedAt || new Date(),
+            distanceKm: 15,
+          });
+        } else {
+          existing.listingId = lId;
+          if (doc.videoUrl || doc.cropVideoUrl) {
+            existing.videoUrl = doc.videoUrl || doc.cropVideoUrl;
+            existing.cropVideoUrl = doc.cropVideoUrl || doc.videoUrl;
+          }
+          const existingKg = convertToKg(existing.quantity, existing.unit);
+          const currentKg = convertToKg(rawQty, rawUnit);
+          const minKg = Math.min(existingKg, currentKg);
+          existing.quantity = convertUnit(minKg, "kg", existing.unit);
+          existing.availableKg = minKg;
+          existing.buyerMode = getBuyerMode(existing.quantity, existing.unit);
+          existing.status = (minKg <= 0.0001 || doc.status === "sold" || existing.status === "sold") ? "sold" : "available";
+          existing.availability = existing.status;
+        }
+      }
+    } catch (err) {
+      console.error("Listings search DB error:", err.message);
     }
   }
-}
 
-  let rawListings = (dbListings || []).map((doc) => {
-    const item = doc.toJSON ? doc.toJSON() : { ...doc };
-    const seller = doc.sellerId || {};
-    return {
-      ...item,
-      seller,
-      sellerName: seller.name || seller.wholesalerProfile?.businessName || (seller.role === "wholesaler" ? "Verified Wholesaler" : "Verified Farmer"),
-      sellerMobile: seller.mobile || "",
-      sellerRole: seller.role || "farmer",
-      sellerId: seller._id ? String(seller._id) : item.sellerId,
-      locationName: item.locationLabel || seller.location || "Nearby",
-    };
-  });
+  // 3. Fallback to DevProduceStore if empty
+  if (itemMap.size === 0) {
+    for (const item of DEV_PRODUCE.values()) {
+      if (item.status && item.status !== "available") continue;
+      if (item.quantity <= 0) continue;
+      if (crop && !String(item.cropName || "").toLowerCase().includes(crop.toLowerCase())) continue;
+      if (grades.length > 0 && !grades.includes(item.qualityGrade)) continue;
 
-  if (rawListings.length === 0) {
-    const devItems = searchDevListings(filters);
-    rawListings = devItems.map((item) => {
-      const seller = findDevUserById(item.sellerId) || {};
-      return {
-        ...item,
-        seller,
-        sellerName: seller.name || seller.wholesalerProfile?.businessName || (seller.role === "wholesaler" ? "Verified Wholesaler" : "Verified Farmer"),
-        sellerMobile: seller.mobile || "",
-        sellerRole: seller.role || "farmer",
-        sellerId: String(item.sellerId),
-        locationName: item.locationLabel || seller.location || "Nearby",
-      };
-    });
+      const pId = String(item.id || item._id);
+      const devUser = findDevUserById(item.farmerId) || {};
+      const fId = String(devUser.id || item.farmerId || "");
+      const price = Number(item.expectedPrice || item.price || 0);
+      const rawQty = Number(item.quantity) || 0;
+      const rawUnit = item.unit || "kg";
+      const availableKg = convertToKg(rawQty, rawUnit);
+      const buyerMode = getBuyerMode(rawQty, rawUnit);
+
+      itemMap.set(pId, {
+        id: pId,
+        _id: pId,
+        produceId: pId,
+        farmerId: fId,
+        sellerId: fId,
+        userId: fId,
+        cropName: item.cropName || "Produce",
+        crop: item.cropName || "Produce",
+        variety: item.variety || "",
+        quantity: rawQty,
+        unit: rawUnit,
+        availableKg,
+        buyerMode,
+        price,
+        expectedPrice: price,
+        qualityGrade: item.qualityGrade || "B",
+        quality: item.qualityGrade || "B",
+        location: item.location || devUser.location || "Nearby",
+        locationLabel: item.location || devUser.location || "Nearby",
+        locationName: item.location || devUser.location || "Nearby",
+        harvestDate: item.harvestDate || null,
+        status: item.status || "available",
+        availability: item.status || "available",
+        images: Array.isArray(item.images) ? item.images : [],
+        media: Array.isArray(item.images) ? item.images : [],
+        coverImage: Array.isArray(item.images) && item.images[0] ? item.images[0] : "",
+        videoUrl: item.videoUrl || item.cropVideoUrl || "",
+        cropVideoUrl: item.cropVideoUrl || item.videoUrl || "",
+        farmerName: devUser.name || "Verified Farmer",
+        sellerName: devUser.name || "Verified Farmer",
+        sellerMobile: devUser.mobile || "",
+        sellerRole: devUser.role || "farmer",
+        createdAt: item.createdAt || new Date(),
+        updatedAt: item.updatedAt || new Date(),
+        distanceKm: 15,
+      });
+    }
   }
 
-  // Format real listings for Wholesaler and Retailer dashboards
-  const results = rawListings.map((item) => {
-    let distanceKm = 15;
-    const coords = item.location?.coordinates;
-    if (Array.isArray(coords) && coords.length === 2 && (coords[0] !== 0 || coords[1] !== 0)) {
-      const dlng = ((coords[0] - lng) * Math.PI) / 180;
-      const dlat = ((coords[1] - lat) * Math.PI) / 180;
-      const a =
-        Math.sin(dlat / 2) ** 2 +
-        Math.cos((lat * Math.PI) / 180) *
-          Math.cos((coords[1] * Math.PI) / 180) *
-          Math.sin(dlng / 2) ** 2;
-      distanceKm = Math.round(2 * 6378.1 * Math.asin(Math.sqrt(a)) * 10) / 10;
-    }
-
-    return {
-      ...item,
-      id: String(item._id || item.id),
-      _id: String(item._id || item.id),
-      farmerName: item.sellerName,
-      locationLabel: item.locationName,
-      distanceKm,
-    };
-  });
+  const results = Array.from(itemMap.values());
 
   // Deduplicate results by unique ID
   const seenListingIds = new Set();
@@ -160,12 +259,25 @@ router.get("/search", authorize("wholesaler", "buyer", "retailer", "farmer", "lo
     }
   }
 
-  const sortBy = req.query.sort || "distance";
-  if (sortBy === "price_asc") deduplicatedResults.sort((a, b) => a.price - b.price);
-  else if (sortBy === "price_desc") deduplicatedResults.sort((a, b) => b.price - a.price);
-  else deduplicatedResults.sort((a, b) => a.distanceKm - b.distanceKm);
+  // Filter according to Buyer Mode visibility rules:
+  // Consumer: 1 <= qtyKg < 10
+  // Kirana:   10 <= qtyKg <= 100
+  // Bulk:     qtyKg > 100
+  const finalFiltered = deduplicatedResults.filter((item) => {
+    if (item.status && item.status !== "available") return false;
+    if (Number(item.quantity) <= 0) return false;
+    if (requestedMode && !matchesBuyerMode(item.quantity, item.unit, requestedMode)) {
+      return false;
+    }
+    return true;
+  });
 
-  return res.json({ success: true, count: deduplicatedResults.length, listings: deduplicatedResults });
+  const sortBy = req.query.sort || "distance";
+  if (sortBy === "price_asc") finalFiltered.sort((a, b) => a.price - b.price);
+  else if (sortBy === "price_desc") finalFiltered.sort((a, b) => b.price - a.price);
+  else finalFiltered.sort((a, b) => a.distanceKm - b.distanceKm);
+
+  return res.json({ success: true, count: finalFiltered.length, listings: finalFiltered });
 });
 
 // POST /api/listings

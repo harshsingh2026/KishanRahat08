@@ -7,12 +7,18 @@ import { getToken, getDashboard } from "../api/auth.js";
 import { fetchNearbyRfqs, submitRfqOffer, listMyRfqOffers, withdrawRfqOffer } from "../api/rfqs.js";
 import { listFarmerContracts, updateFarmerContractStatus } from "../api/produce.js";
 import { getSellerEarnings } from "../api/payments.js";
+import { listMyInspections } from "../api/inspections.js";
+import { fetchFarmerOrders } from "../api/tracking.js";
 import VoiceAssistant from "../components/VoiceAssistant.jsx";
 import LiveDeliveryTracker from "../components/LiveDeliveryTracker.jsx";
+import FarmerNotificationsDropdown from "../components/FarmerNotificationsDropdown.jsx";
 
 import MandiForecast from "../components/MandiForecast.jsx";
 import FarmerProduceManager from "../components/FarmerProduceManager.jsx";
 import AiQualityInspectorPage from "./AiQualityInspectorPage.jsx";
+import InspectionBookingsView from "../components/InspectionBookingsView.jsx";
+import FarmCostsManager from "../components/FarmCostsManager.jsx";
+import PaymentAccountsManager from "../components/PaymentAccountsManager.jsx";
 
 const CONTRACT_STATUS_KEY = {
   Active: "contractStatusActive",
@@ -27,6 +33,40 @@ const CONTRACT_STATUS_KEY = {
   Pending: "contractStatusPending",
   Withdrawn: "contractStatusWithdrawn",
 };
+
+const INDIAN_STATES = [
+  { name: "Maharashtra", aliases: ["maharashtra", "mh", "mumbai", "pune", "nashik", "nagpur"] },
+  { name: "Madhya Pradesh", aliases: ["madhyapradesh", "madhya pradesh", "mp", "indore", "bhopal", "ujjain"] },
+  { name: "Punjab", aliases: ["punjab", "pb", "amritsar", "ludhiana", "patiala", "jalandhar"] },
+  { name: "Uttar Pradesh", aliases: ["uttarpradesh", "uttar pradesh", "up", "lucknow", "kanpur", "agra", "muzaffarnagar"] },
+  { name: "Odisha", aliases: ["odisha", "orissa", "od", "cuttack", "bhubaneswar"] },
+  { name: "Rajasthan", aliases: ["rajasthan", "rj", "jaipur", "bikaner", "alwar", "kota"] },
+  { name: "Karnataka", aliases: ["karnataka", "ka", "bangalore", "bengaluru", "davangere", "hassan", "kolar"] },
+  { name: "Gujarat", aliases: ["gujarat", "gj", "ahmedabad", "rajkot", "surat"] },
+  { name: "Telangana", aliases: ["telangana", "ts", "hyderabad", "warangal"] },
+  { name: "Tamil Nadu", aliases: ["tamilnadu", "tamil nadu", "tn", "chennai", "coimbatore", "salem"] },
+  { name: "West Bengal", aliases: ["west bengal", "westbengal", "wb", "kolkata", "hooghly", "burdwan"] },
+  { name: "Bihar", aliases: ["bihar", "br", "patna"] },
+  { name: "Haryana", aliases: ["haryana", "hr", "karnal", "panipat", "gurugram"] },
+  { name: "Andhra Pradesh", aliases: ["andhrapradesh", "andhra pradesh", "ap", "vijayawada", "guntur"] },
+  { name: "Kerala", aliases: ["kerala", "kl", "kochi", "kozhikode"] },
+  { name: "Delhi", aliases: ["delhi", "dl", "new delhi", "azadpur"] },
+  { name: "Himachal Pradesh", aliases: ["himachalpradesh", "himachal pradesh", "hp", "shimla"] },
+  { name: "Uttarakhand", aliases: ["uttarakhand", "uk", "dehradun"] },
+  { name: "Chhattisgarh", aliases: ["chhattisgarh", "cg", "raipur"] },
+  { name: "Jharkhand", aliases: ["jharkhand", "jh", "ranchi", "jamshedpur"] },
+];
+
+function detectFarmerState(locationText) {
+  if (!locationText) return "All States";
+  const clean = String(locationText).toLowerCase().trim();
+  if (!clean || /^\d+\.?\d*\s*,?\s*\d+\.?\d*$/.test(clean)) return "All States";
+  for (const st of INDIAN_STATES) {
+    if (st.aliases.some((a) => a.length >= 4 && clean.includes(a))) return st.name;
+    if (st.name.toLowerCase() && clean.includes(st.name.toLowerCase())) return st.name;
+  }
+  return "All States";
+}
 
 const FARMER_FEATURE_DEFS = [
   {
@@ -72,6 +112,16 @@ const FARMER_FEATURE_DEFS = [
     icon: "\u{1F3C5}",
   },
   {
+    id: "inspections",
+    titleKey: "featFarmerInspectionTitle",
+    titleFallback: "Live Crop Inspection",
+    descKey: "featFarmerInspectionDesc",
+    descFallback: "Confirm buyer-requested live video/audio inspection slots and join at the scheduled time.",
+    tagKey: "featFarmerInspectionTag",
+    tagFallback: "Live Video Calls",
+    icon: "🎥",
+  },
+  {
     id: "payments",
     titleKey: "featFarmerPaymentsTitle",
     titleFallback: "Payments & Received Earnings",
@@ -80,6 +130,16 @@ const FARMER_FEATURE_DEFS = [
     tagKey: "featFarmerPaymentsTag",
     tagFallback: "Razorpay Payouts",
     icon: "💳",
+  },
+  {
+    id: "costs",
+    titleKey: "featFarmerCostsTitle",
+    titleFallback: "Farm Costs & Break-Even Tracker",
+    descKey: "featFarmerCostsDesc",
+    descFallback: "Record crop expenses (seed, fertilizer, labour, transport) and calculate true break-even price per kg.",
+    tagKey: "featFarmerCostsTag",
+    tagFallback: "Costs & Notes",
+    icon: "📊",
   },
 ];
 
@@ -174,6 +234,36 @@ export default function FarmerDashboard() {
   const [contractMsg, setContractMsg] = useState("");
   const [contractError, setContractError] = useState("");
   const [earningsData, setEarningsData] = useState(null);
+  const [pendingInspectionsCount, setPendingInspectionsCount] = useState(0);
+  const [pendingOrdersCount, setPendingOrdersCount] = useState(0);
+
+  useEffect(() => {
+    let unmounted = false;
+    async function loadBadges() {
+      try {
+        const [inspRes, ordRes] = await Promise.all([
+          listMyInspections("farmer").catch(() => ({ ok: false })),
+          fetchFarmerOrders().catch(() => ({ ok: false })),
+        ]);
+        if (!unmounted && inspRes.ok && Array.isArray(inspRes.data?.bookings)) {
+          const pending = inspRes.data.bookings.filter(
+            (b) => b.status === "pending" || b.status === "confirmed" || b.status === "scheduled"
+          );
+          setPendingInspectionsCount(pending.length);
+        }
+        if (!unmounted && ordRes.ok && Array.isArray(ordRes.data?.orders)) {
+          const pendingOrd = ordRes.data.orders.filter(
+            (o) => o.status === "ORDER_REQUESTED" || o.orderStatus === "ORDER_REQUESTED" || o.rawStatus === "ORDER_REQUESTED"
+          );
+          setPendingOrdersCount(pendingOrd.length);
+        }
+      } catch (_) {}
+    }
+    loadBadges();
+    return () => {
+      unmounted = true;
+    };
+  }, [selectedFeature]);
 
   function handleCardClick(featureId) {
     if (selectedFeature === featureId) {
@@ -473,12 +563,15 @@ export default function FarmerDashboard() {
 
   return (
     <section className="page-section">
-      <div className="dashboard-header">
-        <span className="entry-icon" aria-hidden="true">👨‍🌾</span>
-        <h1>{t("dashboardTitle")}</h1>
-        <p className="entry-desc">
-          {t("loggedInAs")}: <strong>{displayName}</strong> ({t("roleFarmer")})
-        </p>
+      <div className="dashboard-header" style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", position: "relative" }}>
+        <div>
+          <span className="entry-icon" aria-hidden="true">👨‍🌾</span>
+          <h1>{t("dashboardTitle")}</h1>
+          <p className="entry-desc">
+            {t("loggedInAs")}: <strong>{displayName}</strong> ({t("roleFarmer")})
+          </p>
+        </div>
+        <FarmerNotificationsDropdown onSelectFeature={(feature) => setSelectedFeature(feature)} />
       </div>
 
       {/* Welcome header */}
@@ -533,6 +626,100 @@ export default function FarmerDashboard() {
         </button>
       </div>
 
+      {/* Pending Bulk Buyer Order Requests Banner */}
+      {pendingOrdersCount > 0 && !selectedFeature && (
+        <div
+          id="farmer-pending-orders-banner"
+          style={{
+            marginBottom: "16px",
+            background: "linear-gradient(135deg, #eff6ff 0%, #dbeafe 100%)",
+            border: "1.5px solid #3b82f6",
+            borderRadius: "14px",
+            padding: "16px 20px",
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "space-between",
+            gap: "14px",
+            flexWrap: "wrap",
+            boxShadow: "0 2px 8px rgba(37, 99, 235, 0.12)",
+          }}
+        >
+          <div style={{ display: "flex", alignItems: "center", gap: "12px" }}>
+            <span style={{ fontSize: "28px" }}>🔔</span>
+            <div>
+              <strong style={{ fontSize: "15px", color: "#1e40af", display: "block" }}>
+                You have {pendingOrdersCount} New Bulk Buyer Order Request(s)!
+              </strong>
+              <span style={{ fontSize: "12.5px", color: "#1d4ed8" }}>
+                Bulk buyers placed direct order requests on your produce listings. Review, accept or decline.
+              </span>
+            </div>
+          </div>
+          <button
+            type="button"
+            className="btn btn-primary"
+            style={{
+              background: "linear-gradient(135deg, #2563eb, #1d4ed8)",
+              border: "none",
+              padding: "10px 18px",
+              fontWeight: 700,
+              fontSize: "13px",
+              whiteSpace: "nowrap",
+            }}
+            onClick={() => handleCardClick("delivery")}
+          >
+            🛒 View Order Requests ({pendingOrdersCount})
+          </button>
+        </div>
+      )}
+
+      {/* Pending Wholesaler Inspection Requests Banner */}
+      {pendingInspectionsCount > 0 && !selectedFeature && (
+        <div
+          id="farmer-pending-inspections-banner"
+          style={{
+            marginBottom: "16px",
+            background: "linear-gradient(135deg, #fef3c7 0%, #fffbeb 100%)",
+            border: "1.5px solid #f59e0b",
+            borderRadius: "14px",
+            padding: "16px 20px",
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "space-between",
+            gap: "14px",
+            flexWrap: "wrap",
+            boxShadow: "0 2px 8px rgba(217, 119, 6, 0.1)",
+          }}
+        >
+          <div style={{ display: "flex", alignItems: "center", gap: "12px" }}>
+            <span style={{ fontSize: "28px" }}>🎥</span>
+            <div>
+              <strong style={{ fontSize: "15px", color: "#92400e", display: "block" }}>
+                {t("inspPendingFarmerAlert") || `You have ${pendingInspectionsCount} active/pending live crop inspection slot(s) from wholesalers!`}
+              </strong>
+              <span style={{ fontSize: "12.5px", color: "#b45309" }}>
+                Wholesalers have booked live video/audio inspection slots on your crops. Review, confirm slots, and join video calls.
+              </span>
+            </div>
+          </div>
+          <button
+            type="button"
+            className="btn btn-primary"
+            style={{
+              background: "linear-gradient(135deg, #d97706, #b45309)",
+              border: "none",
+              padding: "10px 18px",
+              fontWeight: 700,
+              fontSize: "13px",
+              whiteSpace: "nowrap",
+            }}
+            onClick={() => handleCardClick("inspections")}
+          >
+            🎥 View Inspection Slots ({pendingInspectionsCount})
+          </button>
+        </div>
+      )}
+
       {/* ═══════════════════════════════════════════════════
           VIEW 1: Main Page — Feature Cards Grid Only
          ═══════════════════════════════════════════════════ */}
@@ -570,7 +757,22 @@ export default function FarmerDashboard() {
                   <div className="logistics-card-icon-wrap" aria-hidden="true">
                     {feat.icon}
                   </div>
-                  <span className="logistics-card-tag">{feat.tag}</span>
+                  <span
+                    className="logistics-card-tag"
+                    style={
+                      feat.id === "delivery" && pendingOrdersCount > 0
+                        ? { background: "#dbeafe", color: "#1e40af", fontWeight: 700, border: "1px solid #93c5fd" }
+                        : feat.id === "inspections" && pendingInspectionsCount > 0
+                        ? { background: "#fef3c7", color: "#92400e", fontWeight: 700, border: "1px solid #f59e0b" }
+                        : {}
+                    }
+                  >
+                    {feat.id === "delivery" && pendingOrdersCount > 0
+                      ? `🔔 ${pendingOrdersCount} New Orders`
+                      : feat.id === "inspections" && pendingInspectionsCount > 0
+                      ? `🔔 ${pendingInspectionsCount} New Slots`
+                      : feat.tag}
+                  </span>
                 </div>
 
                 <h3 className="logistics-card-title">{feat.title}</h3>
@@ -624,7 +826,11 @@ export default function FarmerDashboard() {
             {selectedFeature === "market" && (
               <div id="farmer-market-view" style={{ display: "grid", gap: "24px" }}>
 
-                <MandiForecast />
+                <MandiForecast
+                  initialState="All States"
+                  farmerLat={profile?.latitude ?? (Array.isArray(profile?.coordinates) ? profile.coordinates[1] : null) ?? user?.latitude ?? (Array.isArray(user?.coordinates) ? user.coordinates[1] : null)}
+                  farmerLng={profile?.longitude ?? (Array.isArray(profile?.coordinates) ? profile.coordinates[0] : null) ?? user?.longitude ?? (Array.isArray(user?.coordinates) ? user.coordinates[0] : null)}
+                />
               </div>
             )}
 
@@ -1182,17 +1388,29 @@ export default function FarmerDashboard() {
             )}
 
             {/* ─────────────────────────────────────────────────────────────
+                6b. Live Crop Inspection Bookings (Farmer)
+               ───────────────────────────────────────────────────────────── */}
+            {selectedFeature === "inspections" && (
+              <div id="farmer-inspections-view">
+                <InspectionBookingsView side="farmer" />
+              </div>
+            )}
+
+            {/* ─────────────────────────────────────────────────────────────
                 7. Dedicated Payments & Received Earnings Section
                ───────────────────────────────────────────────────────────── */}
             {selectedFeature === "payments" && (
-              <div className="section-card" id="farmer-payments-view">
-                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 16 }}>
-                  <div>
-                    <h2 style={{ margin: 0 }}>💳 Received Payments &amp; Financial Ledger</h2>
-                    <p style={{ color: "#666", margin: "4px 0 0", fontSize: 13 }}>
-                      Live cryptographic receipts verified via Razorpay Test Gateway and recorded in database.
-                    </p>
-                  </div>
+              <div style={{ display: "flex", flexDirection: "column", gap: 20 }}>
+                <PaymentAccountsManager userRole="farmer" />
+
+                <div className="section-card" id="farmer-payments-view">
+                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 16 }}>
+                    <div>
+                      <h2 style={{ margin: 0 }}>💳 Received Payments &amp; Financial Ledger</h2>
+                      <p style={{ color: "#666", margin: "4px 0 0", fontSize: 13 }}>
+                        Live cryptographic receipts verified via Razorpay Test Gateway and recorded in database.
+                      </p>
+                    </div>
                   <button
                     onClick={loadEarnings}
                     style={{ background: "#f0fdf4", border: "1px solid #86efac", color: "#166534", padding: "6px 12px", borderRadius: 8, cursor: "pointer", fontWeight: 700, fontSize: 13 }}
@@ -1267,24 +1485,40 @@ export default function FarmerDashboard() {
                   )}
                 </div>
               </div>
+            </div>
+            )}
+
+            {/* ─────────────────────────────────────────────────────────────
+                8. Farm Costs & Break-Even Tracker
+               ───────────────────────────────────────────────────────────── */}
+            {selectedFeature === "costs" && (
+              <div id="farmer-costs-view">
+                <FarmCostsManager
+                  farmerLocation={profile?.location || user?.location}
+                  farmerLat={profile?.latitude ?? (Array.isArray(profile?.coordinates) ? profile.coordinates[1] : null) ?? user?.latitude ?? (Array.isArray(user?.coordinates) ? user.coordinates[1] : null)}
+                  farmerLng={profile?.longitude ?? (Array.isArray(profile?.coordinates) ? profile.coordinates[0] : null) ?? user?.longitude ?? (Array.isArray(user?.coordinates) ? user.coordinates[0] : null)}
+                />
+              </div>
             )}
           </div>
         </div>
       )}
 
-      {/* Footer Actions */}
-      <div className="entry-actions" style={{ marginTop: "28px" }}>
-        <Link to="/" className="btn btn-outline">
-          {t("backToHome")}
-        </Link>
-        <button
-          type="button"
-          className="btn btn-secondary"
-          onClick={handleLogout}
-        >
-          {t("logout")}
-        </button>
-      </div>
+      {/* Footer Actions (shown on main dashboard only) */}
+      {!selectedFeature && (
+        <div className="entry-actions" style={{ marginTop: "28px" }}>
+          <Link to="/" className="btn btn-outline">
+            {t("backToHome")}
+          </Link>
+          <button
+            type="button"
+            className="btn btn-secondary"
+            onClick={handleLogout}
+          >
+            {t("logout")}
+          </button>
+        </div>
+      )}
     </section>
   );
 }

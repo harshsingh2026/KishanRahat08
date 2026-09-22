@@ -16,7 +16,6 @@ export default function BuyerRegisterPage() {
     gstin: "",
     pan: "",
     businessAddress: "",
-    businessType: "",
     mobile: "",
     location: "",
     latitude: null,
@@ -105,7 +104,6 @@ async function handleSubmit(e) {
     if (form.gstin.trim()) payload.gstin = form.gstin.trim().toUpperCase();
     if (form.pan.trim()) payload.pan = form.pan.trim().toUpperCase();
     if (form.businessAddress.trim()) payload.businessAddress = form.businessAddress.trim();
-    if (form.businessType.trim()) payload.businessType = form.businessType.trim();
 
     setBusy(true);
     const res = await register(payload);
@@ -249,24 +247,6 @@ async function handleSubmit(e) {
               onChange={(e) => update("businessAddress", e.target.value)}
               placeholder={t("businessAddressPlaceholder")}
             />
-          </label>
-
-          <label className="field">
-            <span className="field-label">{t("businessTypeLabel")}</span>
-            <select
-              id="buyer-business-type"
-              className="field-input"
-              value={form.businessType}
-              onChange={(e) => update("businessType", e.target.value)}
-            >
-              <option value="">{t("businessTypeSelect")}</option>
-              <option value="wholesaler">{t("businessTypeWholesaler")}</option>
-              <option value="distributor">{t("businessTypeDistributor")}</option>
-              <option value="commission_agent">{t("businessTypeCommissionAgent")}</option>
-              <option value="exporter">{t("businessTypeExporter")}</option>
-              <option value="processor">{t("businessTypeProcessor")}</option>
-              <option value="other">{t("businessTypeOther")}</option>
-            </select>
           </label>
           {/* ── End verification fields ─────────────────────────────── */}
 

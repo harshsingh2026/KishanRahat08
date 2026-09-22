@@ -1,0 +1,126 @@
+{
+  "expenses": [
+    {
+      "_id": "6aaff10c87594fae51bc92a3",
+      "id": "6aaff10c87594fae51bc92a3",
+      "farmerId": "6aaff10b87594fae51bc929a",
+      "crop": "Tomato",
+      "date": "2026-09-15T00:00:00.000Z",
+      "category": "Seed",
+      "amount": 5000,
+      "description": "Hybrid Tomato Seeds 10 packets",
+      "expectedProductionKg": 2500,
+      "createdAt": "2026-09-20T14:43:25.009Z",
+      "updatedAt": "2026-09-20T14:43:25.009Z"
+    },
+    {
+      "_id": "6aaff10d87594fae51bc92a8",
+      "id": "6aaff10d87594fae51bc92a8",
+      "farmerId": "6aaff10b87594fae51bc929a",
+      "crop": "Tomato",
+      "date": "2026-09-20T14:43:25.322Z",
+      "category": "Fertilizer",
+      "amount": 7000,
+      "description": "NPK & Organic Compost",
+      "expectedProductionKg": 2500,
+      "createdAt": "2026-09-20T14:43:25.415Z",
+      "updatedAt": "2026-09-20T14:43:25.415Z"
+    },
+    {
+      "_id": "6aaff10d87594fae51bc92ad",
+      "id": "6aaff10d87594fae51bc92ad",
+      "farmerId": "6aaff10b87594fae51bc929a",
+      "crop": "Tomato",
+      "date": "2026-09-20T14:43:25.704Z",
+      "category": "Pesticide",
+      "amount": 4000,
+      "description": "Bio pesticide spray",
+      "expectedProductionKg": 2500,
+      "createdAt": "2026-09-20T14:43:25.796Z",
+      "updatedAt": "2026-09-20T14:43:25.796Z"
+    },
+    {
+      "_id": "6aaff10e87594fae51bc92b2",
+      "id": "6aaff10e87594fae51bc92b2",
+      "farmerId": "6aaff10b87594fae51bc929a",
+      "crop": "Tomato",
+      "date": "2026-09-20T14:43:26.176Z",
+      "category": "Labour",
+      "amount": 7000,
+      "description": "Updated: Transplanting, pruning & weeding labour",
+      "expectedProductionKg": 2500,
+      "createdAt": "2026-09-20T14:43:26.257Z",
+      "updatedAt": "2026-09-20T14:43:26.979Z"
+    },
+    {
+      "_id": "6aaff5bcffefe48c280d2e12",
+      "id": "6aaff5bcffefe48c280d2e12",
+      "farmerId": "6aaff5b9ffefe48c280d2e10",
+      "crop": "Tomato",
+      "date": "2026-09-15T00:00:00.000Z",
+      "category": "Seed",
+      "amount": 5000,
+      "description": "Hybrid Tomato Seeds 10 packets",
+      "expectedProductionKg": 2500,
+      "createdAt": "2026-09-20T15:03:24.437Z",
+      "updatedAt": "2026-09-20T15:03:24.437Z"
+    },
+    {
+      "_id": "6aaff5bcffefe48c280d2e13",
+      "id": "6aaff5bcffefe48c280d2e13",
+      "farmerId": "6aaff5b9ffefe48c280d2e10",
+      "crop": "Tomato",
+      "date": "2026-09-20T15:03:24.443Z",
+      "category": "Fertilizer",
+      "amount": 7000,
+      "description": "NPK & Organic Compost",
+      "expectedProductionKg": 2500,
+      "createdAt": "2026-09-20T15:03:24.443Z",
+      "updatedAt": "2026-09-20T15:03:24.443Z"
+    },
+    {
+      "_id": "6aaff5bcffefe48c280d2e14",
+      "id": "6aaff5bcffefe48c280d2e14",
+      "farmerId": "6aaff5b9ffefe48c280d2e10",
+      "crop": "Tomato",
+      "date": "2026-09-20T15:03:24.448Z",
+      "category": "Pesticide",
+      "amount": 4000,
+      "description": "Bio pesticide spray",
+      "expectedProductionKg": 2500,
+      "createdAt": "2026-09-20T15:03:24.448Z",
+      "updatedAt": "2026-09-20T15:03:24.448Z"
+    },
+    {
+      "_id": "6aaff5bcffefe48c280d2e15",
+      "id": "6aaff5bcffefe48c280d2e15",
+      "farmerId": "6aaff5b9ffefe48c280d2e10",
+      "crop": "Tomato",
+      "date": "2026-09-20T15:03:24.452Z",
+      "category": "Labour",
+      "amount": 7000,
+      "description": "Updated: Transplanting, pruning & weeding labour",
+      "expectedProductionKg": 2500,
+      "createdAt": "2026-09-20T15:03:24.452Z",
+      "updatedAt": "2026-09-20T15:03:24.457Z"
+    },
+    {
+      "_id": "6ab17d6c14f5e785477cfbe5",
+      "id": "6ab17d6c14f5e785477cfbe5",
+      "farmerId": "6ab0d934db8b4e0c186918db",
+      "crop": "Wheat",
+      "date": "2026-09-21T00:00:00.000Z",
+      "category": "Fertilizer",
+      "amount": 1500,
+      "description": "vhjhjhkhv",
+      "expectedProductionKg": 223,
+      "createdAt": "2026-09-21T18:54:36.039Z",
+      "updatedAt": "2026-09-21T18:54:36.039Z"
+    }
+  ],
+  "cropTargets": {
+    "6aaff10b87594fae51bc929a_tomato": 2500,
+    "6aaff5b9ffefe48c280d2e10_tomato": 2500,
+    "6ab0d934db8b4e0c186918db_wheat": 223
+  }
+}

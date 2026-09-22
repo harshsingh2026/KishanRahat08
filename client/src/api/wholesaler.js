@@ -63,6 +63,19 @@ export function searchListings(params) {
   return request(`/listings/search?${qs.toString()}`);
 }
 
+/**
+ * Fetch real-time active farmer produce listings from MongoDB for Wholesaler dashboard.
+ * @param {object} [params] { crop, grade, sort }
+ */
+export function getFarmerProduce(params) {
+  const qs = new URLSearchParams();
+  Object.entries(params || {}).forEach(([k, v]) => {
+    if (v !== undefined && v !== null && v !== "") qs.set(k, v);
+  });
+  const queryStr = qs.toString() ? `?${qs.toString()}` : "";
+  return request(`/buyers/farmer-produce${queryStr}`);
+}
+
 /** Broadcast a Reverse Demand RFQ. */
 export function createRfq(payload) {
   return request("/rfqs", { method: "POST", body: payload });
@@ -143,4 +156,61 @@ export function verifyWholesalerProfile() {
 export function getVerificationStatus() {
   return request("/buyers/verification-status", { method: "GET" });
 }
+
+// ─── Wholesaler Communication Slot Request ─────────────────────────────────
+
+/**
+ * Fetch available communication slots for a produce listing.
+ * @param {string} produceId
+ */
+export function getFarmerProduceSlots(produceId) {
+  return request(`/buyers/farmer-produce/${produceId}/slots`, { method: "GET" });
+}
+
+/**
+ * Wholesaler requests an available communication slot with the farmer.
+ * @param {string} produceId
+ * @param {{ slotId?: string, date?: string, startTime?: string, endTime?: string, notes?: string }} payload
+ */
+export function requestProduceCommunicationSlot(produceId, payload) {
+  return request(`/buyers/farmer-produce/${produceId}/request-slot`, {
+    method: "POST",
+    body: payload,
+  });
+}
+
+// ─── Direct Orders / Purchase Flow ──────────────────────────────────────────
+
+/**
+ * Place a real bulk order / purchase request for a produce listing.
+ * @param {object} payload
+ */
+export function placeOrder(payload) {
+  return request("/orders", { method: "POST", body: payload });
+}
+
+/**
+ * List all orders placed by the authenticated bulk buyer / wholesaler.
+ */
+export function listBuyerOrders() {
+  return request("/orders/buyer");
+}
+
+/**
+ * Arrange / book logistics for a confirmed order.
+ * @param {object} payload
+ */
+export function bookLogistics(payload) {
+  return request("/logistics/book", { method: "POST", body: payload });
+}
+
+/**
+ * Calculate standard fare preview.
+ * @param {object} payload
+ */
+export function calculateLogisticsFare(payload) {
+  return request("/logistics/fare/calculate", { method: "POST", body: payload });
+}
+
+
 

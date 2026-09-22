@@ -42,7 +42,6 @@ export default function RegisterPage() {
     gstin: "",
     pan: "",
     businessAddress: "",
-    businessType: "",
     vehicleNumber: "",
     vehicleType: "",
   });
@@ -111,7 +110,6 @@ export default function RegisterPage() {
       if (form.gstin && form.gstin.trim()) payload.gstin = form.gstin.trim().toUpperCase();
       if (form.pan && form.pan.trim()) payload.pan = form.pan.trim().toUpperCase();
       if (form.businessAddress && form.businessAddress.trim()) payload.businessAddress = form.businessAddress.trim();
-      if (form.businessType && form.businessType.trim()) payload.businessType = form.businessType.trim();
     }
     if (role === "logistics") {
       payload.vehicleNumber = form.vehicleNumber;
@@ -147,7 +145,6 @@ export default function RegisterPage() {
       gstin: "",
       pan: "",
       businessAddress: "",
-      businessType: "",
       vehicleNumber: "",
       vehicleType: "",
     });
@@ -256,23 +253,6 @@ export default function RegisterPage() {
                   onChange={(e) => update("businessAddress", e.target.value)}
                   placeholder={t("businessAddressPlaceholder")}
                 />
-              </label>
-
-              <label className="field">
-                <span className="field-label">{t("businessTypeLabel")}</span>
-                <select
-                  className="field-input"
-                  value={form.businessType}
-                  onChange={(e) => update("businessType", e.target.value)}
-                >
-                  <option value="">{t("businessTypeSelect")}</option>
-                  <option value="wholesaler">{t("businessTypeWholesaler")}</option>
-                  <option value="distributor">{t("businessTypeDistributor")}</option>
-                  <option value="commission_agent">{t("businessTypeCommissionAgent")}</option>
-                  <option value="exporter">{t("businessTypeExporter")}</option>
-                  <option value="processor">{t("businessTypeProcessor")}</option>
-                  <option value="other">{t("businessTypeOther")}</option>
-                </select>
               </label>
             </>
           )}

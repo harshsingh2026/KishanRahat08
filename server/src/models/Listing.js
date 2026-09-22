@@ -1,7 +1,7 @@
 import mongoose from "mongoose";
 
 export const LISTING_UNITS = ["kg", "quintal", "tonne", "dozen", "piece", "litre"];
-export const LISTING_GRADES = ["A", "B", "C", "premium"];
+export const LISTING_GRADES = ["A", "B", "C", "premium", "Grade A", "Grade B", "Grade C", "Premium", "grade A", "grade B", "grade C"];
 export const LISTING_STATUSES = ["available", "reserved", "sold", "expired", "withdrawn"];
 export const LISTING_TYPES = ["crop", "produce", "input", "service"];
 
@@ -64,6 +64,18 @@ const listingSchema = new mongoose.Schema(
       default: "",
       maxlength: 200,
     },
+    latitude: {
+      type: Number,
+      default: null,
+    },
+    longitude: {
+      type: Number,
+      default: null,
+    },
+    locationSource: {
+      type: String,
+      default: "manual",
+    },
     cropName: {
       type: String,
       required: [true, "Crop name is required"],
@@ -98,6 +110,19 @@ const listingSchema = new mongoose.Schema(
       enum: LISTING_GRADES,
       default: "B",
     },
+    farmerDeclaredGrade: {
+      type: String,
+      enum: LISTING_GRADES,
+      default: "B",
+    },
+    aiQualityGrade: {
+      type: String,
+      default: "Not Inspected",
+    },
+    aiAssessment: {
+      type: mongoose.Schema.Types.Mixed,
+      default: null,
+    },
     description: {
       type: String,
       trim: true,
@@ -118,6 +143,35 @@ const listingSchema = new mongoose.Schema(
       trim: true,
       default: "",
     },
+    videoUrl: {
+      type: String,
+      trim: true,
+      default: "",
+    },
+    cropVideoUrl: {
+      type: String,
+      trim: true,
+      default: "",
+    },
+    availableSlots: [
+      {
+        slotId: { type: String },
+        date: { type: Date, required: true },
+        startTime: { type: String, required: true },
+        endTime: { type: String, required: true },
+        status: {
+          type: String,
+          enum: ["available", "requested", "booked", "confirmed", "cancelled"],
+          default: "available",
+        },
+        requestedBy: { type: mongoose.Schema.Types.ObjectId, ref: "User", default: null },
+        requestedByName: { type: String, default: "" },
+        requestedByMobile: { type: String, default: "" },
+        notes: { type: String, default: "" },
+        bookingId: { type: mongoose.Schema.Types.ObjectId, ref: "InspectionBooking", default: null },
+        createdAt: { type: Date, default: Date.now },
+      },
+    ],
     harvestDate: {
       type: Date,
     },

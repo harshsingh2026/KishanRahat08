@@ -58,6 +58,12 @@ const SLOT_PROMPTS = {
     or: "ଆପଣ କେଉଁ ଫସଲ ଯୋଡ଼ିବାକୁ କିମ୍ବା ଦେଖିବାକୁ ଚାହାଁନ୍ତି?",
     mr: "तुम्हाला कोणते पीक जोडायचे किंवा पहायचे आहे?",
   },
+  mandiCrop: {
+    en: "Which crop would you like to check the mandi price for?",
+    hi: "किस फसल का मंडी भाव जानना चाहते हैं?",
+    or: "କେଉଁ ଫସଲର ମଣ୍ଡି ଦର ଜାଣିବାକୁ ଚାହାଁନ୍ତି?",
+    mr: "कोणत्या पिकाचा मंडी भाव जाणून घ्यायचा आहे?",
+  },
   quantity: {
     en: "How much quantity do you have? For example, 50 kg or 2 quintals.",
     hi: "आपके पास कितनी मात्रा है? जैसे 50 किलो या 2 क्विंटल।",
@@ -731,8 +737,7 @@ export class VoiceAgentSession {
             this.slots = { ...payload };
             this.state = "collecting";
             this.currentSlot = "cropName";
-            const prompt = (agentRes.data.message) ||
-              SLOT_PROMPTS.cropName[this.lang] || SLOT_PROMPTS.cropName.en;
+            const prompt = (this.lang === "hi" ? "किस फसल का मंडी भाव जानना चाहते हैं?" : (agentRes.data?.message || SLOT_PROMPTS.mandiCrop[this.lang] || SLOT_PROMPTS.mandiCrop.en));
             this.transcriptHistory.push({ sender: "agent", text: prompt });
             return { prompt, shouldListen: true };
           }
@@ -957,11 +962,21 @@ export class VoiceAgentSession {
       if (parsedAffirmation === "yes") {
         this.state = "executing";
         return await this.executeAction();
-      } else {
+      } else if (parsedAffirmation === "no") {
         const cancelMsg = CANCEL_MESSAGES[this.lang] || CANCEL_MESSAGES.en;
         this.resetState();
         this.transcriptHistory.push({ sender: "agent", text: cancelMsg });
         return { prompt: cancelMsg, shouldListen: false, isCancelled: true };
+      } else {
+        const clarifyMsg = this.lang === "hi"
+          ? "कृपया हाँ या ना कहें। क्या आप इसकी पुष्टि करना चाहते हैं?"
+          : (this.lang === "or"
+            ? "ଦୟାକରି ହଁ କିମ୍ବା ନା କୁହନ୍ତୁ। ଆପଣ ନିଶ୍ଚିତ କରିବାକୁ ଚାହାଁନ୍ତି କି?"
+            : (this.lang === "mr"
+              ? "कृपया होय किंवा नाही म्हणा. आपण हे निश्चित करू इच्छिता?"
+              : "Please say Yes or No. Would you like to confirm this action?"));
+        this.transcriptHistory.push({ sender: "agent", text: clarifyMsg });
+        return { prompt: clarifyMsg, shouldListen: true, isConfirming: true, slots: { ...this.slots } };
       }
     }
 
@@ -1034,7 +1049,7 @@ export class VoiceAgentSession {
   async executeServerIntent(intent, payload) {
     switch (intent) {
       case "CHECK_MANDI_PRICES":
-        return { result: await executeCheckMandiPrice(payload.cropName) };
+        return { result: await executeCheckMandiPrice(payload.cropName, this.lang) };
 
       case "VIEW_MY_PRODUCE":
         return { result: await executeViewProduce() };
@@ -1248,14 +1263,16 @@ export class VoiceAgentSession {
     // CHECK_MANDI_PRICE: only the crop is needed; run the lookup right away.
     if (intent === INTENTS.CHECK_MANDI_PRICE) {
       if (this.slots.cropName) {
+        const crop = this.slots.cropName;
+        this.resetState();
         return this.executeSingleTurn(
-          { intent: INTENTS.CHECK_MANDI_PRICE, entities: { cropName: this.slots.cropName }, lang: this.lang, confidence: "high" },
+          { intent: INTENTS.CHECK_MANDI_PRICE, entities: { cropName: crop }, lang: this.lang, confidence: "high" },
           text
         );
       }
       this.state = "collecting";
       this.currentSlot = "cropName";
-      const prompt = SLOT_PROMPTS.cropName[this.lang] || SLOT_PROMPTS.cropName.en;
+      const prompt = SLOT_PROMPTS.mandiCrop[this.lang] || SLOT_PROMPTS.mandiCrop.en;
       this.transcriptHistory.push({ sender: "agent", text: prompt });
       return { prompt, shouldListen: true };
     }
@@ -1366,9 +1383,11 @@ export class VoiceAgentSession {
     switch (parsed.intent) {
       case INTENTS.CHECK_MANDI_PRICE:
         if (!parsed.entities?.cropName) {
+          this.intent = INTENTS.CHECK_MANDI_PRICE;
+          this.lastIntent = INTENTS.CHECK_MANDI_PRICE;
           this.state = "collecting";
           this.currentSlot = "cropName";
-          const prompt = SLOT_PROMPTS.cropName[this.lang] || SLOT_PROMPTS.cropName.en;
+          const prompt = SLOT_PROMPTS.mandiCrop[this.lang] || SLOT_PROMPTS.mandiCrop.en;
           this.transcriptHistory.push({ sender: "agent", text: prompt });
           return { prompt, shouldListen: true };
         }
@@ -1727,7 +1746,11 @@ export class VoiceAgentSession {
       promptText = buildIntentResponse(this.lang, parsed.intent, res, parsed.entities || {});
     }
     if (!promptText) {
-      promptText = res?.reply || res?.message || failureText(this.lang, res);
+      if (this.lang === "hi" && (!res || !res.reply || !res.ok)) {
+        promptText = "मैं आपकी मदद कर सकता हूँ। क्या आप फसल जोड़ना, अपनी फसल देखना, मंडी भाव देखना, ऑर्डर या डिलीवरी की जानकारी चाहते हैं?";
+      } else {
+        promptText = res?.reply || res?.message || failureText(this.lang, res);
+      }
     }
     this.transcriptHistory.push({ sender: "agent", text: promptText });
     this.lastResult = res;

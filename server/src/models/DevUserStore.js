@@ -87,7 +87,17 @@ export function createDevUser(data) {
         ...(this.coordinates &&
         Array.isArray(this.coordinates.coordinates) &&
         this.coordinates.coordinates.length === 2
-          ? { coordinates: this.coordinates.coordinates }
+          ? {
+              coordinates: this.coordinates.coordinates,
+              latitude: this.coordinates.coordinates[1],
+              longitude: this.coordinates.coordinates[0],
+            }
+          : Array.isArray(this.coordinates) && this.coordinates.length === 2
+          ? {
+              coordinates: this.coordinates,
+              latitude: this.coordinates[1],
+              longitude: this.coordinates[0],
+            }
           : {}),
         preferredLanguage: this.preferredLanguage,
         roles: this.roles || [currentRole],

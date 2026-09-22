@@ -105,3 +105,61 @@ export function getSellerEarnings() {
 export function getPaymentById(id) {
   return request(`/payments/${id}`);
 }
+
+/**
+ * ============================================================================
+ * PAYMENT ACCOUNTS / METHODS MANAGEMENT
+ * Real MongoDB backed, JWT authenticated, masked data
+ * ============================================================================
+ */
+
+/**
+ * Fetch all saved payment accounts for the logged-in user
+ */
+export function getPaymentAccounts() {
+  return request("/payment-accounts");
+}
+
+/**
+ * Add a new Bank Account or UPI ID
+ * @param {Object} payload - { accountType: 'bank_account'|'upi', accountHolderName, bankName, accountNumber, ifscCode, branchName, upiId }
+ */
+export function addPaymentAccount(payload) {
+  return request("/payment-accounts", {
+    method: "POST",
+    body: payload,
+  });
+}
+
+/**
+ * Update an existing payment account
+ * @param {string} id
+ * @param {Object} payload - { accountHolderName, bankName, branchName, isPrimary }
+ */
+export function updatePaymentAccount(id, payload) {
+  return request(`/payment-accounts/${id}`, {
+    method: "PUT",
+    body: payload,
+  });
+}
+
+/**
+ * Remove / soft-delete a payment account
+ * @param {string} id
+ */
+export function deletePaymentAccount(id) {
+  return request(`/payment-accounts/${id}`, {
+    method: "DELETE",
+  });
+}
+
+/**
+ * Mark a payment account as Primary
+ * @param {string} id
+ */
+export function setPrimaryPaymentAccount(id) {
+  return request(`/payment-accounts/${id}/set-primary`, {
+    method: "POST",
+  });
+}
+

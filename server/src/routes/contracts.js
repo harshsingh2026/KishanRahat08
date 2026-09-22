@@ -16,6 +16,11 @@ import {
   createDevContract,
 } from "../models/DevContractStore.js";
 import { authenticate, authorize } from "../middleware/auth.js";
+import {
+  notifyPreBookingCreated,
+  notifyPreBookingStatus,
+  notifyPickupScheduled,
+} from "../services/notificationService.js";
 
 const router = Router();
 
@@ -124,9 +129,29 @@ router.post("/", async (req, res) => {
   try {
     const harvestDate = body.harvestDate ? new Date(body.harvestDate) : null;
     let contract = null;
+    const fiveSecsAgo = new Date(Date.now() - 5000);
 
+    // Deduplication check: prevent rapid double-clicks on contract creation
     if (mongoose.connection.readyState === 1) {
       try {
+        const existingRecent = await Contract.findOne({
+          buyerId: req.user._id,
+          sellerId: finalSellerId,
+          cropName: body.cropName.trim(),
+          quantity,
+          unitPrice,
+          createdAt: { $gte: fiveSecsAgo },
+        }).sort({ createdAt: -1 });
+
+        if (existingRecent) {
+          return res.status(200).json({
+            success: true,
+            contract: existingRecent,
+            isDuplicate: true,
+            message: "Contract already created recently.",
+          });
+        }
+
         contract = await Contract.create({
           buyerId: req.user._id,
           sellerId: finalSellerId,
@@ -196,6 +221,18 @@ router.post("/", async (req, res) => {
         console.warn("Could not reserve listing inventory for contract:", listErr.message);
       }
     }
+
+    // Dispatch notification to the farmer for pre-booking creation
+    notifyPreBookingCreated({
+      farmerId: finalSellerId,
+      buyerName: req.user.name || "Wholesaler Buyer",
+      contractId: contract.contractNumber || contract.contractId || (contract._id ? contract._id.toString() : contract.id),
+      cropName: body.cropName,
+      quantity,
+      unit: body.unit,
+      pricePerUnit: unitPrice,
+      contractValue,
+    }).catch((e) => console.warn("[contracts] Notification dispatch failed:", e.message));
 
     return res.status(201).json({ success: true, contract });
   } catch (err) {
@@ -298,6 +335,12 @@ router.patch("/:id/status", async (req, res) => {
       devContract.payment.advanceStatus = "escrow_held";
       devContract.payment.paidAt = new Date();
     }
+    notifyPreBookingStatus({
+      farmerId: devContract.sellerId,
+      contractId: devContract.contractNumber || devContract.contractId || devContract.id,
+      status: body.status,
+      note: body.note,
+    }).catch(() => {});
     return res.json({ success: true, contract: devContract });
   }
 
@@ -317,6 +360,12 @@ router.patch("/:id/status", async (req, res) => {
       if (body.gatewayTransactionId) contract.payment.gatewayTransactionId = body.gatewayTransactionId;
     }
     await contract.save();
+    notifyPreBookingStatus({
+      farmerId: contract.sellerId,
+      contractId: contract.contractNumber || contract.contractId || contract._id,
+      status: body.status,
+      note: body.note,
+    }).catch(() => {});
     return res.json({ success: true, contract });
   } catch (err) {
     console.error("Update contract status error:", err.message);
@@ -384,6 +433,12 @@ router.post("/:id/logistics", async (req, res) => {
         status: contract.status,
         note: `Logistics mode set to SELF_PICKUP. Gate-pass ${gatePassId} issued.`,
       });
+      notifyPickupScheduled({
+        farmerId: contract.sellerId,
+        orderId: contract.contractNumber || contract.id,
+        scheduledTime: pickupDateTime ? new Date(pickupDateTime).toLocaleString("en-IN") : "tomorrow at 10 AM",
+        gatePassId,
+      }).catch(() => {});
       return res.json({
         success: true,
         logisticsMode: "SELF_PICKUP",
@@ -489,6 +544,12 @@ router.post("/:id/logistics", async (req, res) => {
       note: `Logistics mode set to SELF_PICKUP. Gate-pass ${gatePassId} issued.`,
     });
     await contract.save();
+    notifyPickupScheduled({
+      farmerId: contract.sellerId,
+      orderId: contract.contractNumber || contract._id,
+      scheduledTime: resolvedPickupDateTime ? resolvedPickupDateTime.toLocaleString("en-IN") : "tomorrow at 10 AM",
+      gatePassId,
+    }).catch(() => {});
 
     return res.json({
       success: true,

@@ -106,43 +106,76 @@ const INTENT_TRIGGERS = [
   {
     intent: AGENT_INTENTS.CHECK_MANDI_PRICES,
     keywords: [
-      "check prices", "check mandi prices", "mandi rates", "market prices", "today's price", "mandi rate", "price lookup", "market rate", "apmc rate", "what is the price", "rate", "price", "prices", "mandi", "bhau", "भाव", "मंडी भाव", "मंडी", "कीमत", "दाम", "रेट", "आज का भाव", "बाजार भाव", "मंडी दर", "भाव क्या है", "कितने का भाव", "ଭାଉ", "ମେନ୍ଦି", "ମୂଲ୍ୟ", "ଦର", "ଦାମ", "ରେଟ", "ଆଜିର ଦର", "ମଣ୍ଡି ଦର", "ମଣ୍ଡି ଭାଉ", "दर", "किंमत", "मार्केट भाव", "आजचा भाव", "मार्केट दर",
+      "check prices", "check mandi prices", "mandi rates", "market prices", "today's price", "mandi rate", "price lookup", "market rate", "apmc rate", "what is the price", "rate", "price", "prices", "mandi", "bhau", "mandi bhav", "mandi rate batao", "bhav batao", "mandi ka bhav batao", "aalu ka mandi bhav batao",
+      "मंडी का भाव दिखाओ", "मंडी का भाव बताओ", "मंडी का भाव", "मंडी भाव दिखाओ", "मंडी भाव बताओ", "मंडी भाव", "मंडी का रेट", "मंडी रेट",
+      "आज का भाव", "आज का मंडी भाव", "बाजार भाव", "बाजार का भाव", "मंडी दर", "भाव क्या है", "भाव बताओ", "भाव दिखाओ", "रेट बताओ", "रेट दिखाओ",
+      "दाम बताओ", "दाम दिखाओ", "कीमत बताओ", "कीमत दिखाओ", "भाव कितना है", "रेट कितना है", "भाव", "दाम", "रेट", "कीमत", "मंडी",
+      "ଭାଉ", "ମେନ୍ଦି", "ମୂଲ୍ୟ", "ଦର", "ଦାମ", "ରେଟ", "ଆଜିର ଦର", "ମଣ୍ଡି ଦର", "ମଣ୍ଡି ଭାଉ", "दर", "किंमत", "मार्केट भाव", "आजचा भाव", "मार्केट दर",
     ],
   },
   {
     intent: AGENT_INTENTS.VIEW_MY_PRODUCE,
     keywords: [
-      "show my produce", "my produce", "show my crops", "my crops", "see my produce", "view produce", "show produce", "my listings", "what crops have i listed", "view my produce", "check my produce", "open my produce", "my crop listings", "उपज दिखाओ", "फसल दिखाओ", "मेरी उपज", "मेरी फसल", "मेरी फसलें", "मेरी लिस्टिंग", "मेरी उपज दिखाओ", "फसलें दिखाओ", "उपज देखें", "मेरी फसल दिखाओ", "ଉତ୍ପାଦ ଦେଖାଅ", "ମୋର ଉତ୍ପାଦ", "ମୋର ଫସଲ", "ଫସଲ ଦେଖାଅ", "ମୋର ତାଲିକା", "ମୋର ଉତ୍ପାଦ ଦେଖାଅ", "माझे उत्पादन", "माझी पिके", "उत्पादन दाखवा", "पीक दाखवा", "माझी लिस्टिंग", "माझी पिके दाखवा", "माझे उत्पादन दाखवा",
+      "show my produce", "my produce", "show my crops", "my crops", "see my produce", "view produce", "show produce", "my listings", "what crops have i listed", "view my produce", "check my produce", "open my produce", "my crop listings", "meri fasal dikhao", "meri fasal batao", "meri upaj dikhao",
+      "मेरी फसल दिखाओ", "मेरी फसलें दिखाओ", "मैंने कौन सी फसल जोड़ी है", "मेरी उपज दिखाओ", "मेरी फसल बताओ", "मेरी फसलें बताओ",
+      "मेरी उपज बताओ", "मेरी उपज दिखा", "मेरी फसल दिखा", "मेरी कौन सी फसल है", "मेरी फसलें क्या हैं",
+      "मैंने क्या फसल जोड़ी है", "मेरी जोड़ी गई फसलें", "मेरी जोड़ी हुई फसलें",
+      "मेरी लिस्टिंग", "मेरी लिस्टिंग दिखाओ", "मेरी लिस्टिंग बताओ",
+      "उपज दिखाओ", "उपज बताओ", "उपज देखें", "फसल दिखाओ", "फसलें दिखाओ", "फसल देखें", "फसलें देखें",
+      "ଉତ୍ପାଦ ଦେଖାଅ", "ମୋର ଉତ୍ପାଦ", "ମୋର ଫସଲ", "ଫସଲ ଦେଖାଅ", "ମୋର ତାଲିକା", "ମୋର ଉତ୍ପାଦ ଦେଖାଅ", "माझे उत्पादन", "माझी पिके", "उत्पादन दाखवा", "पीक दाखवा", "माझी लिस्टिंग", "माझी पिके दाखवा", "माझे उत्पादन दाखवा",
     ],
   },
   {
     intent: AGENT_INTENTS.CREATE_PRODUCE_LISTING,
     keywords: [
-      "add produce", "list produce", "create listing", "add my crop", "list my crop", "list crop", "add crop", "sell my crop", "sell crop", "new produce", "create a listing", "add a listing", "list my wheat", "list my tomato", "list my onion", "list my potato", "list wheat", "list tomato", "list onion", "add wheat", "add tomato", "add", "list", "sell", "listing", "फसल जोड़ें", "मेरी फसल जोड़ो", "फसल जोड़ो", "फसल बेचनी है", "बेचना है", "उत्पाद जोड़ें", "नई लिस्टिंग", "लिस्टिंग बनाओ", "मेरी फसल बेचो", "फसल बेचो", "सूचीबद्ध", "जोड़ो", "जोड़ें", "ଫସଲ ଯୋଡ଼", "ଉତ୍ପାଦ ଯୋଡ଼", "ନୂଆ ଲିଷ୍ଟିଂ", "ଫସଲ ବିକ୍ରି", "ଲିଷ୍ଟିଂ ବନାଅ", "ଯୋଡ଼", "पीक जोडा", "नवीन पीक", "उत्पादन जोडा", "पीक विकायचे", "नवीन लिस्टिंग", "लिस्टिंग करा", "पीक विक्री", "जोडा",
+      "add produce", "list produce", "create listing", "add my crop", "list my crop", "list crop", "add crop", "sell my crop", "sell crop", "new produce", "create a listing", "add a listing", "list my wheat", "list my tomato", "list my onion", "list my potato", "list wheat", "list tomato", "list onion", "add wheat", "add tomato", "add", "list", "sell", "listing", "fasal jodo", "fasal jodna hai", "nayi fasal jodo", "meri fasal jodo", "fasal add karo", "fasal bechni hai", "fasal becho",
+      "फसल जोड़ो", "मेरी फसल जोड़ो", "फसल जोड़ना है", "नई फसल जोड़नी है", "नई फसल जोड़ना है", "नई फसल जोड़ो", "नई फसल जोड़ें",
+      "मैं अपनी फसल जोड़ना चाहता हूँ", "मैं अपनी फसल जोड़ना चाहता हूं", "अपनी फसल जोड़ना", "फसल जोड़ना चाहता", "फसल जोड़ना चाहती",
+      "मुझे फसल ऐड करनी है", "फसल ऐड करनी है", "फसल ऐड करना है", "फसल ऐड करो", "फसल ऐड करें", "फसल ऐड",
+      "फसल add करो", "फसल add करें", "फसल add करनी है", "फसल add करना है", "फसल add", "मेरी फसल ऐड करो", "मेरी फसल add करो",
+      "फसल जोड़ें", "फसल जोड़ना", "फसल जोड़नी", "उपज जोड़ो", "उपज जोड़ें", "उपज जोड़ना है",
+      "फसल बेचनी है", "फसल बेचना है", "बेचना है", "मेरी फसल बेचो", "फसल बेचो", "फसल बेचें",
+      "उत्पाद जोड़ें", "उत्पाद जोड़ो", "नई लिस्टिंग", "लिस्टिंग बनाओ", "लिस्टिंग बनाएं", "सूचीबद्ध",
+      "ଫସଲ ଯୋଡ଼", "ଉତ୍ପାଦ ଯୋଡ଼", "ନୂଆ ଲିଷ୍ଟିଂ", "ଫସଲ ବିକ୍ରି", "ଲିଷ୍ଟିଂ ବନାଅ", "ଯୋଡ଼", "पीक जोडा", "नवीन पीक", "उत्पादन जोडा", "पीक विकायचे", "नवीन लिस्टिंग", "लिस्टिंग करा", "पीक विक्री", "जोडा",
     ],
   },
   {
     intent: AGENT_INTENTS.DELETE_PRODUCE,
     keywords: [
-      "delete produce", "delete listing", "remove crop", "remove produce", "delete my produce", "delete crop", "delete my crop", "delete", "remove", "हटाओ", "डिलीट", "फसल हटाओ", "लिस्टिंग हटाओ", "डिलीट करो", "हटाना", "ହଟାଅ", "ଡିଲିଟ", "ଲିଷ୍ଟିଂ ହଟାଅ", "हटवा", "डीलीट करा", "पीक हटवा",
+      "delete produce", "delete listing", "remove crop", "remove produce", "delete my produce", "delete crop", "delete my crop", "delete", "remove", "fasal hatao", "listing hatao", "fasal delete karo",
+      "हटाओ", "डिलीट", "फसल हटाओ", "लिस्टिंग हटाओ", "डिलीट करो", "हटाना", "हटा दो", "मेरी फसल हटाओ", "फसल हटाएं",
+      "ହଟାଅ", "ଡିଲିଟ", "ଲିଷ୍ଟିଂ ହଟାଅ", "हटवा", "डीलीट करा", "पीक हटवा",
     ],
   },
   {
     intent: AGENT_INTENTS.VIEW_ORDERS,
     keywords: [
-      "show my orders", "my orders", "do i have any orders", "what is my order status", "orders", "show orders", "view orders", "what orders do i have", "order status", "show pending orders", "pending orders", "pending order", "लंबित ऑर्डर", "लंबित ऑर्डर दिखाओ", "पेंडिंग ऑर्डर", "पेंडिंग ऑर्डर दिखाओ", "बाकी ऑर्डर", "बाकी ऑर्डर दिखाओ", "माझे प्रलंबित ऑर्डर्स", "open orders", "ऑर्डर दिखाओ", "मेरे ऑर्डर", "क्या ऑर्डर हैं", "ऑर्डर की स्थिति", "मेरे आदेश", "ऑर्डर दिखा", "मेरे ऑर्डर दिखाओ", "ଅର୍ଡର ଦେଖାଅ", "ମୋର ଅର୍ଡର", "ଅର୍ଡର ସ୍ଥିତି", "ମୋର ଅର୍ଡର ଦେଖାଅ", "ऑर्डर दाखवा", "माझ्या ऑर्डर्स", "माझे ऑर्डर्स", "ऑर्डर काय आहेत", "माझे ऑर्डर दाखवा",
+      "show my orders", "my orders", "do i have any orders", "what is my order status", "orders", "show orders", "view orders", "what orders do i have", "order status", "show pending orders", "pending orders", "pending order", "mere order dikhao", "mere order batao", "mere kitne order hain",
+      "लंबित ऑर्डर", "लंबित ऑर्डर दिखाओ", "पेंडिंग ऑर्डर", "पेंडिंग ऑर्डर दिखाओ", "बाकी ऑर्डर", "बाकी ऑर्डर दिखाओ", "माझे प्रलंबित ऑर्डर्स", "open orders",
+      "मेरे ऑर्डर दिखाओ", "मेरे ऑर्डर बताओ", "मेरे कितने ऑर्डर हैं", "मेरे ऑर्डर क्या हैं", "मेरे पास कितने ऑर्डर हैं",
+      "ऑर्डर दिखाओ", "ऑर्डर बताओ", "ऑर्डर की स्थिति", "मेरे आदेश", "मेरे आदेश दिखाओ", "ऑर्डर दिखा",
+      "ଅର୍ଡର ଦେଖାଅ", "ମୋର ଅର୍ଡର", "ଅର୍ଡର ସ୍ଥିତି", "ମୋର ଅର୍ଡର ଦେଖାଅ", "ऑर्डर दाखवा", "माझ्या ऑर्डर्स", "माझे ऑर्डर्स", "ऑर्डर काय आहेत", "माझे ऑर्डर दाखवा",
     ],
   },
   {
     intent: AGENT_INTENTS.CHECK_DELIVERY_STATUS,
     keywords: [
-      "where is my delivery", "track my order", "delivery status", "track delivery", "when will my crop be picked up", "track", "shipping", "delivered", "logistics status", "track shipment", "डिलीवरी कहाँ है", "ट्रैक", "पहुँची", "डिलीवरी", "कब उठाया जाएगा", "शिपिंग", "डिलीवरी की स्थिति", "ऑर्डर ट्रैक करो", "कहाँ है मेरी डिलीवरी", "ଡେଲିଭରି କେଉଁଠି ଅଛି", "ଟ୍ରାକ", "ଡେଲିଭରି", "କେବେ ନିଆଯିବ", "ଡେଲିଭରି ସ୍ଥିତି", "ଅର୍ଡର ଟ୍ରାକ", "डिलिव्हरी कुठे आहे", "ट्रॅक करा", "ट्रॅक", "पिकअप कधी", "डिलिव्हरी स्थिती", "ऑर्डर कुठे आहे",
+      "where is my delivery", "track my order", "delivery status", "track delivery", "when will my crop be picked up", "track", "shipping", "delivered", "logistics status", "track shipment", "meri delivery kahan hai", "delivery kahan pahunchi",
+      "मेरी डिलीवरी कहाँ है", "मेरी डिलीवरी कहा है", "मेरी डिलीवरी दिखाओ", "मेरी डिलीवरी बताओ",
+      "मेरी फसल की डिलीवरी कहाँ पहुँची", "मेरी फसल की डिलीवरी कहाँ है", "मेरी डिलीवरी कहाँ तक पहुँची", "मेरी डिलीवरी कहाँ पहुँची",
+      "डिलीवरी कहाँ है", "डिलीवरी कहा है", "डिलीवरी कहाँ पहुँची", "डिलीवरी कहाँ तक पहुँची", "डिलीवरी की स्थिति", "डिलीवरी की स्थिति दिखाओ",
+      "डिलीवरी ट्रैक करो", "ऑर्डर ट्रैक करो", "ट्रैक करो", "पहुँची", "डिलीवरी", "कब उठाया जाएगा", "शिपिंग", "कहाँ है मेरी डिलीवरी",
+      "ଡେଲିଭରି କେଉଁଠି ଅଛି", "ଟ୍ରାକ", "ଡେଲିଭରି", "କେବେ ନିଆଯିବ", "ଡେଲିଭରି ସ୍ଥିତି", "ଅର୍ଡର ଟ୍ରାକ", "डिलिव्हरी कुठे आहे", "ट्रॅक करा", "ट्रॅक", "पिकअप कधी", "डिलिव्हरी स्थिती", "ऑर्डर कुठे आहे",
     ],
   },
   {
     intent: AGENT_INTENTS.NEARBY_REQUIREMENTS,
     keywords: [
-      "nearby requirements", "nearby rfqs", "buyer requirements", "open requirements", "nearby demands", "what do buyers need", "rfq", "requirements near me", "buyer demands", "show nearby buyer requirements", "buyer needs", "available buyers", "show buyers", "list buyers", "पास की जरूरतें", "पास के RFQ", "खरीदार जरूरतें", "खुली जरूरतें", "मांग", "क्या चाहिए खरीदारों को", "जरूरतें", "पास में क्या मांग है", "नजदीकी खरीददार", "नजदीकी जरूरतें", "पास के खरीदार", "ପାଖର ଆବଶ୍ୟକତା", "ପାଖ RFQ", "କ୍ରେତା ଆବଶ୍ୟକତା", "ଖୋଲା ଆବଶ୍ୟକତା", "ଚାହିଦା", "ପାଖରେ ଆବଶ୍ୟକତା", "ନିକଟସ୍ଥ ଆବଶ୍ୟକତା", "କ୍ରେତାଙ୍କ ଚାହିଦା", "जवळच्या गरजा", "जवळचे RFQ", "खरेदीदार गरजा", "उघड्या गरजा", "मागणी", "खरेदीदारांना काय हवे", "जवळील खरेदी", "जवळच्या खरेदी", "खरेदीदारांची मागणी", "उपलब्ध खरेदीदार", "खरेदीदार दाखवा",
+      "nearby requirements", "nearby rfqs", "buyer requirements", "open requirements", "nearby demands", "what do buyers need", "rfq", "requirements near me", "buyer demands", "show nearby buyer requirements", "buyer needs", "available buyers", "show buyers", "list buyers", "paas me kise fasal chahiye", "aas paas ki maang dikhao",
+      "पास में किसे फसल चाहिए", "किसे फसल चाहिए", "मेरे पास कौन फसल खरीदना चाहता है", "कौन फसल खरीदना चाहता है",
+      "आस पास की मांग दिखाओ", "आसपास की मांग दिखाओ", "आसपास की मांग", "आस पास की मांग", "पास की मांग दिखाओ", "पास की मांग",
+      "पास की जरूरतें", "पास के RFQ", "खरीदार जरूरतें", "खुली जरूरतें", "मांग", "क्या चाहिए खरीदारों को", "जरूरतें", "पास में क्या मांग है", "नजदीकी खरीददार", "नजदीकी जरूरतें", "पास के खरीदार",
+      "ପାଖର ଆବଶ୍ୟକତା", "ପାଖ RFQ", "କ୍ରେତା ଆବଶ୍ୟକତା", "ଖୋଲା ଆବଶ୍ୟକତା", "ଚାହିଦା", "ପାଖରେ ଆବଶ୍ୟକତା", "ନିକଟସ୍ଥ ଆବଶ୍ୟକତା", "କ୍ରେତାଙ୍କ ଚାହିଦା", "जवळच्या गरजा", "जवळचे RFQ", "खरेदीदार गरजा", "उघड्या गरजा", "मागणी", "खरेदीदारांना काय हवे", "जवळील खरेदी", "जवळच्या खरेदी", "खरेदीदारांची मागणी", "उपलब्ध खरेदीदार", "खरेदीदार दाखवा",
     ],
   },
   {
@@ -160,19 +193,26 @@ const INTENT_TRIGGERS = [
   {
     intent: AGENT_INTENTS.FORWARD_CONTRACTS,
     keywords: [
-      "forward contracts", "my contracts", "show contracts", "view contracts", "contract status", "pre-booking", "my pre-bookings", "कॉन्ट्रैक्ट", "मेरे कॉन्ट्रैक्ट", "अग्रिम समझौता", "समझौते दिखाओ", "मेरे समझौते", "प्री-बुकिंग", "मेरे अग्रिम अनुबंध", "अग्रिम अनुबंध", "କନ୍ଟ୍ରାକ୍ଟ", "ମୋର କନ୍ଟ୍ରାକ୍ଟ", "ଚୁକ୍ତି", "ମୋର ଚୁକ୍ତି", "ଚୁକ୍ତି ସ୍ଥିତି", "करार", "माझे करार", "पुढील करार", "करार दाखवा", "माझे करार दाखवा", "प्री-बुकिंग", "आमचे अग्रिम करार",
+      "forward contracts", "my contracts", "show contracts", "view contracts", "contract status", "pre-booking", "my pre-bookings", "mere forward contract dikhao", "mere pre booking dikhao",
+      "मेरे फॉरवर्ड कॉन्ट्रैक्ट दिखाओ", "मेरे फॉरवर्ड कॉन्ट्रैक्ट बताओ", "मेरे प्री बुकिंग दिखाओ", "मेरे प्री-बुकिंग दिखाओ", "मेरे कॉन्ट्रैक्ट दिखाओ",
+      "फॉरवर्ड कॉन्ट्रैक्ट दिखाओ", "फॉरवर्ड कॉन्ट्रैक्ट बताओ", "कॉन्ट्रैक्ट दिखाओ", "कॉन्ट्रैक्ट बताओ", "मेरे अनुबंध दिखाओ", "मेरे अनुबंध बताओ",
+      "कॉन्ट्रैक्ट", "मेरे कॉन्ट्रैक्ट", "अग्रिम समझौता", "समझौते दिखाओ", "मेरे समझौते", "प्री-बुकिंग", "मेरे अग्रिम अनुबंध", "अग्रिम अनुबंध",
+      "କନ୍ଟ୍ରାକ୍ଟ", "ମୋର କନ୍ଟ୍ରାକ୍ଟ", "ଚୁକ୍ତି", "ମୋର ଚୁକ୍ତି", "ଚୁକ୍ତି ସ୍ଥିତି", "करार", "माझे करार", "पुढील करार", "करार दाखवा", "माझे करार दाखवा", "प्री-बुकिंग", "आमचे अग्रिम करार",
     ],
   },
   {
     intent: AGENT_INTENTS.PAYMENTS,
     keywords: [
-      "payment", "payments", "payment status", "my payment", "money", "paid", "payment info", "show payments", "view payments", "भुगतान", "भुगतान की स्थिति", "पैसे", "मेरा भुगतान", "पेमेंट", "पैसा मिला", "भुगतान दिखाओ", "ଭୁକ୍ତାନ", "ଭୁକ୍ତାନ ସ୍ଥିତି", "ଟଙ୍କା", "ମୋର ଭୁକ୍ତାନ", "ପେମେଣ୍ଟ", "पेमेंट", "पेमेंट स्थिती", "माझे पेमेंट", "पेमेंट दाखवा", "पैसे मिळाले",
+      "payment", "payments", "payment status", "my payment", "money", "paid", "payment info", "show payments", "view payments", "भुगतान", "भुगतान की स्थिति", "पैसे", "मेरा भुगतान", "पेमेंट", "पैसा मिला", "भुगतान दिखाओ", "मेरा पैसा", "वॉलेट", "ଭୁକ୍ତାନ", "ଭୁକ୍ତାନ ସ୍ଥିତି", "ଟଙ୍କା", "ମୋର ଭୁକ୍ତାନ", "ପେମେଣ୍ଟ", "पेमेंट", "पेमेंट स्थिती", "माझे पेमेंट", "पेमेंट दाखवा", "पैसे मिळाले",
     ],
   },
   {
     intent: AGENT_INTENTS.VIEW_PROFILE,
     keywords: [
-      "show my profile", "my profile", "profile", "my account", "farmer profile", "account details", "प्रोफाइल दिखाओ", "मेरी प्रोफाइल", "मेरा खाता", "प्रोफाइल", "मेरी जानकारी", "मेरा प्रोफाइल", "ପ୍ରୋଫାଇଲ୍ ଦେଖାଅ", "ମୋର ପ୍ରୋଫାଇଲ୍", "ଖାତା", "ମୋର ବିବରଣୀ", "ମୋର ପ୍ରୋଫାଇଲ୍ ଦେଖାଅ", "प्रोफाइल दाखवा", "माझे प्रोफाइल", "माझे खाते", "प्रोफाइल", "माझी माहिती", "माझे प्रोफाइल दाखवा",
+      "show my profile", "my profile", "profile", "my account", "farmer profile", "account details", "meri profile dikhao", "meri jankari batao",
+      "मेरी प्रोफाइल दिखाओ", "मेरी प्रोफाइल बताओ", "मेरी जानकारी बताओ", "मेरी जानकारी दिखाओ", "मेरा खाता दिखाओ", "मेरा खाता बताओ",
+      "मेरा प्रोफाइल दिखाओ", "मेरा प्रोफाइल बताओ", "प्रोफाइल दिखाओ", "प्रोफाइल बताओ", "मेरी जानकारी", "मेरा खाता", "खाता विवरण दिखाओ",
+      "प्रोफाइल", "मेरी प्रोफाइल", "मेरा खाता", "ପ୍ରୋଫାଇଲ୍ ଦେଖାଅ", "ମୋର ପ୍ରୋଫାଇଲ୍", "ଖାତା", "ମୋର ବିବରଣୀ", "ମୋର ପ୍ରୋଫାଇଲ୍ ଦେଖାଅ", "प्रोफाइल दाखवा", "माझे प्रोफाइल", "माझे खाते", "प्रोफाइल", "माझी माहिती", "माझे प्रोफाइल दाखवा",
     ],
   },
   {
@@ -184,7 +224,7 @@ const INTENT_TRIGGERS = [
   {
     intent: AGENT_INTENTS.LOGISTICS,
     keywords: [
-      "logistics", "open logistics", "logistics kholo", "लॉजिस्टिक्स खोलो", "लॉजिस्टिक्स", "गाड़ियां दिखाओ", "गाड़ी दिखाओ", "ट्रक दिखाओ", "shipment", "shipping cost", "fare calculator", "delivery cost", "transport", "logistics fare", "calculate fare", "how much for shipping", "लॉजिस्टिक्स", "शिपमेंट", "शिपिंग कॉस्ट", "किराया", "डिलीवरी कॉस्ट", "ट्रांसपोर्ट", "लॉजिस्टिक्स किराया", "किराया बताओ", "ଲଜିଷ୍ଟିକ୍ସ", "ଶିପମେଣ୍ଟ", "ଶିପିଂଗ ଖର୍ଚ୍ଚ", "ଭାଡା", "ଡେଲିଭରି ଖର୍ଚ୍ଚ", "ପରିବହନ", "लॉजिस्टिक्स", "शिपमेंट", "शिपिंग खर्च", "डिलिव्हरी खर्च", "वाहतूक", "लॉजिस्टिक्स भाडे", "भाडे सांगा",
+      "logistics", "open logistics", "logistics kholo", "लॉजिस्टिक्स खोलो", "लॉजिस्टिक्स", "गाड़ियां दिखाओ", "गाड़ी दिखाओ", "ट्रक दिखाओ", "shipment", "shipping cost", "fare calculator", "delivery cost", "transport", "logistics fare", "calculate fare", "how much for shipping", "लॉजिस्टिक्स", "शिपमेंट", "शिपिंग कॉस्ट", "किराया", "डिलीवरी कॉस्ट", "ट्रांसपोर्ट", "लॉजिस्टिक्स किराया", "किराया बताओ", "परिवहन", "ଲଜିଷ୍ଟିକ୍ସ", "ଶିପମେଣ୍ଟ", "ଶିପିଂଗ ଖର୍ଚ୍ଚ", "ଭାଡା", "ଡେଲିଭରି ଖର୍ଚ୍ଚ", "ପରିବହନ", "लॉजिस्टिक्स", "शिपमेंट", "शिपिंग खर्च", "डिलिव्हरी खर्च", "वाहतूक", "लॉजिस्टिक्स भाडे", "भाडे सांगा",
     ],
   },
   {
@@ -214,41 +254,54 @@ const INTENT_TRIGGERS = [
   {
     intent: AGENT_INTENTS.ASK_HELP,
     keywords: [
-      "what can you do", "help me", "help", "features", "what features are available", "how to use", "assistant help", "capabilities", "तुम क्या कर सकते हो", "मदद करो", "सहायता", "क्या कर सकते हो", "मदद", "क्या सुविधाएं हैं", "सुविधाएं", "ଆପଣ କଣ କରିପାରିବେ", "ସାହାଯ୍ୟ କରନ୍ତୁ", "ସାହାଯ୍ୟ", "କଣ କରିପାରିବେ", "ସୁବିଧା", "तुम्ही काय करू शकता", "मदत करा", "मदत", "काय सुविधा आहेत", "कशी मदत करू शकता", "सुविधा",
+      "what can you do", "help me", "help", "features", "what features are available", "how to use", "assistant help", "capabilities", "tum kya kar sakte ho", "meri madad karo",
+      "तुम क्या कर सकते हो", "तुम क्या कर सकती हो", "मेरी मदद करो", "मैं क्या कर सकता हूँ", "मैं क्या कर सकता हूं",
+      "क्या क्या कर सकते हो", "सहायता करो", "सहायता चाहिए", "मदद चाहिए", "मदद करो", "सहायता", "मदद", "क्या कर सकते हो",
+      "क्या सुविधाएं हैं", "आप क्या कर सकते हैं", "क्या मदद कर सकते हो", "कैसे इस्तेमाल करें", "सुविधाएं",
+      "ଆପଣ କଣ କରିପାରିବେ", "ସାହାଯ୍ୟ କରନ୍ତୁ", "ସାହାଯ୍ୟ", "କଣ କରିପାରିବେ", "ସୁବିଧା", "तुम्ही काय करू शकता", "मदत करा", "मदत", "काय सुविधा आहेत", "कशी मदत करू शकता", "सुविधा",
     ],
   },
 ];
 
 // ─── Crop extraction from text (multilingual) ────────────────────────────────
 const CROP_ALIASES = {
-  wheat: ["wheat", "गेहूं", "गेहूँ", "ଗହମ", "गहू"],
-  rice: ["rice", "paddy", "चावल", "धान", "ଚାଉଳ", "तांदूळ"],
-  tomato: ["tomato", "टमाटर", "ଟମାଟର", "टोमॅटो"],
-  onion: ["onion", "प्याज", "कांदा", "ପିଆଜ", "कांदा"],
-  potato: ["potato", "आलू", "ଆଳୁ", "बटाटा"],
-  apple: ["apple", "सेब", "ସେଓ", "सफरचंद"],
-  mango: ["mango", "आम", "ଆମ୍ବ", "आंबा"],
-  banana: ["banana", "केला", "କଦଳୀ", "केळी"],
-  soybean: ["soybean", "soya", "सोयाबीन", "ସୋୟାବିନ୍"],
+  wheat: ["wheat", "गेहूं", "गेहूँ", "gehun", "gehu", "ଗହମ", "गहू"],
+  rice: ["rice", "paddy", "चावल", "धान", "chawal", "dhan", "ଚାଉଳ", "तांदूळ"],
+  tomato: ["tomato", "टमाटर", "tamatar", "ଟମାଟର", "टोमॅटो"],
+  onion: ["onion", "प्याज", "प्याज़", "कांदा", "pyaz", "pyaaz", "kanda", "ପିଆଜ"],
+  potato: ["potato", "आलू", "आलु", "बटाटा", "aalu", "aaloo", "ଆଳୁ"],
+  apple: ["apple", "सेब", "seb", "ସେଓ", "सफरचंद"],
+  mango: ["mango", "आम", "aam", "ଆମ୍ବ", "आंबा"],
+  banana: ["banana", "केला", "kela", "କଦଳୀ", "केळी"],
+  soybean: ["soybean", "soya", "soyabean", "सोयाबीन", "ସୋୟାବିନ୍"],
   gram: ["gram", "chana", "chickpea", "चना", "ଚଣା", "हरभरा"],
-  maize: ["maize", "corn", "मक्का", "भुट्टा", "ମକା", "मका"],
-  cotton: ["cotton", "कपास", "रूई", "କପା", "कापूस"],
-  garlic: ["garlic", "लहसुन", "ରସୁଣ", "लसूण"],
-  ginger: ["ginger", "अदरक", "ଅଦା", "आले"],
-  turmeric: ["turmeric", "हल्दी", "ହଳଦୀ", "हळद"],
-  chilli: ["chilli", "chili", "peppers", "मिर्च", "ଲଙ୍କା", "मिरची"],
-  mustard: ["mustard", "सरसों", "ସୋରିଷ", "मोहरी"],
-  groundnut: ["groundnut", "peanut", "मूंगफली", "ଚିନାବାଦାମ", "भुईमूग"],
-  jowar: ["jowar", "sorghum", "ज्वार", "ଜୁଆର", "ज्वारी"],
-  bajra: ["bajra", "millet", "बाजरा", "ବାଜରା", "बाजरी"],
-  sugarcane: ["sugarcane", "cane", "गन्ना", "ଆଖୁ", "ऊस"],
+  maize: ["maize", "corn", "मक्का", "भुट्टा", "makka", "bhutta", "ମକା", "मका"],
+  cotton: ["cotton", "कपास", "रूई", "kapas", "କପା", "कापूस"],
+  garlic: ["garlic", "लहसुन", "lahsun", "ରସୁଣ", "लसूण"],
+  ginger: ["ginger", "अदरक", "adrak", "ଅଦା", "आले"],
+  turmeric: ["turmeric", "हल्दी", "haldi", "ହଳଦୀ", "हळद"],
+  chilli: ["chilli", "chili", "peppers", "मिर्च", "मिरची", "mirch", "mirchi", "ଲଙ୍କା"],
+  mustard: ["mustard", "सरसों", "sarson", "sarso", "ସୋରିଷ", "मोहरी"],
+  groundnut: ["groundnut", "peanut", "मूंगफली", "mungfali", "moongfali", "ଚିନାବାଦାମ", "भुईमूग"],
+  jowar: ["jowar", "sorghum", "ज्वार", "jowar", "ଜୁଆର", "ज्वारी"],
+  bajra: ["bajra", "millet", "बाजरा", "bajra", "ବାଜରା", "बाजरी"],
+  sugarcane: ["sugarcane", "cane", "गन्ना", "ganna", "ଆଖୁ", "ऊस"],
 };
 
 export function extractCropFromText(text) {
-  const lower = String(text || "").toLowerCase();
+  const lower = String(text || "")
+    .toLowerCase()
+    .replace(/\u093C/g, "")
+    .replace(/फ़/g, "फ")
+    .replace(/ज़/g, "ज")
+    .replace(/क़/g, "क")
+    .replace(/ख़/g, "ख")
+    .replace(/ग़/g, "ग")
+    .replace(/ड़/g, "ड")
+    .replace(/ढ़/g, "ढ");
   for (const [canonical, aliases] of Object.entries(CROP_ALIASES)) {
     for (const alias of aliases) {
-      const a = alias.toLowerCase();
+      const a = alias.toLowerCase().replace(/\u093C/g, "");
       if (/^[a-z0-9]+$/.test(a)) {
         // Whole-word match (with optional plural "s") so "check prices" never
         // reads as the crop "rice" and "gram" never matches "program".
@@ -677,11 +730,14 @@ router.post("/dispatch", async (req, res) => {
         // LLM unavailable/timeout; fall through to UNKNOWN with action chips.
       }
 
+      const isHindi = language === "hi" || /[\u0900-\u097F]/.test(text);
       return res.json({
         success: true,
         intent: AGENT_INTENTS.UNKNOWN,
         recognized: false,
-        message: `I couldn't understand "${text}". Here are quick actions you can try:`,
+        message: isHindi
+          ? "मैं आपकी मदद कर सकता हूँ। क्या आप फसल जोड़ना, अपनी फसल देखना, मंडी भाव देखना, ऑर्डर या डिलीवरी की जानकारी चाहते हैं?"
+          : `I couldn't understand "${text}". Here are quick actions you can try:`,
         actionChips: DEFAULT_ACTION_CHIPS,
       });
     }
